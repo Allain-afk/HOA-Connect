@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Blue-white palette */
+    --background:        210 40% 98%;      /* near-white with blue tint */
+    --foreground:        222 47% 11%;
+
+    --card:              0 0% 100%;
+    --card-foreground:   222 47% 11%;
+
+    --border:            214 32% 91%;
+    --input:             214 32% 91%;
+
+    --primary:           217 91% 53%;     /* blue-500 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary:         214 32% 96%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted:             214 32% 96%;
+    --muted-foreground:  215 16% 47%;
+
+    --accent:            214 100% 97%;
+    --accent-foreground: 217 91% 40%;
+
+    --destructive:       0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --ring:              217 91% 53%;
+    --radius:            0.65rem;
+  }
+}
+
+@layer base {
+  * { @apply border-border box-border; }
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(37,99,235,0.03) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(96,165,250,0.05) 0%, transparent 50%);
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar        { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track  { background: transparent; }
+  ::-webkit-scrollbar-thumb  { background: hsl(214 32% 85%); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(217 91% 70%); }
+
+  h1, h2, h3, h4 { @apply font-semibold tracking-tight; }
+}
+
+@layer components {
+  /* ── Skeleton ─────────────────────────── */
+  .skeleton {
+    @apply rounded-md;
+    background: linear-gradient(90deg, hsl(214 32% 94%) 25%, hsl(214 32% 97%) 50%, hsl(214 32% 94%) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s infinite linear;
+  }
+
+  /* ── Status badges ────────────────────── */
+  .badge-pending  { @apply bg-amber-50  text-amber-700  border border-amber-200 ring-1 ring-amber-100; }
+  .badge-paid     { @apply bg-emerald-50 text-emerald-700 border border-emerald-200 ring-1 ring-emerald-100; }
+  .badge-overdue  { @apply bg-red-50    text-red-700    border border-red-200    ring-1 ring-red-100; }
+  .badge-partial  { @apply bg-orange-50 text-orange-700 border border-orange-200 ring-1 ring-orange-100; }
+  .badge-void     { @apply bg-slate-50  text-slate-500  border border-slate-200; }
+
+  /* ── Card variants ────────────────────── */
+  .card-hover {
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+  .card-hover:hover {
+    box-shadow: 0 8px 24px -4px rgba(37,99,235,0.14), 0 2px 8px -2px rgba(0,0,0,0.06);
+    transform: translateY(-2px);
+  }
+
+  /* ── Gradient button ──────────────────── */
+  .btn-gradient {
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.35);
+    @apply text-white transition-all duration-200;
+  }
+  .btn-gradient:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+    box-shadow: 0 6px 20px 0 rgba(37, 99, 235, 0.45);
+    @apply -translate-y-0.5;
+  }
+  .btn-gradient:active { @apply translate-y-0; }
+
+  /* ── KPI gradient cards ───────────────── */
+  .kpi-blue    { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); }
+  .kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); }
+  .kpi-amber   { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); }
+  .kpi-red     { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); }
+
+  /* ── Auth floating background blob ───── */
+  .blob {
+    border-radius: 50%;
+    filter: blur(1px);
+    opacity: 0.12;
+    position: absolute;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .blob-1 {
+    width: 340px; height: 340px;
+    background: radial-gradient(circle, #60a5fa 0%, #2563eb 70%);
+    top: -80px; left: -100px;
+    animation: float 9s ease-in-out infinite;
+  }
+  .blob-2 {
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, #93c5fd 0%, #3b82f6 70%);
+    bottom: 60px; left: 80px;
+    animation: float-reverse 11s ease-in-out infinite;
+  }
+  .blob-3 {
+    width: 260px; height: 260px;
+    background: radial-gradient(circle, #bfdbfe 0%, #60a5fa 70%);
+    top: 40%; right: -60px;
+    animation: float-slow 13s ease-in-out infinite;
+  }
+  .blob-4 {
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, #dbeafe 0%, #93c5fd 70%);
+    top: 60%; left: 30%;
+    animation: float 7s ease-in-out infinite 2s;
+  }
+  .orb {
+    border-radius: 50%;
+    position: absolute;
+    pointer-events: none;
+    will-change: transform;
+    opacity: 0.07;
+    background: #ffffff;
+    animation: pulse 4s ease-in-out infinite;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .border-gradient {
+    border-image: linear-gradient(135deg, #bfdbfe, #dbeafe) 1;
+  }
+}

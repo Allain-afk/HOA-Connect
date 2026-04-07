@@ -1,0 +1,64 @@
+import { cn } from "../../lib/utils";
+
+export function Table({ className, children }) {
+  return (
+    <div className="w-full overflow-auto">
+      <table className={cn("w-full caption-bottom text-sm", className)}>{children}</table>
+    </div>
+  );
+}
+
+export function TableHeader({ children }) {
+  return <thead className="[&_tr]:border-b">{children}</thead>;
+}
+
+export function TableBody({ children }) {
+  return <tbody className="[&_tr:last-child]:border-0">{children}</tbody>;
+}
+
+export function TableRow({ className, children, ...props }) {
+  return (
+    <tr
+      className={cn("border-b border-border transition-colors hover:bg-muted/50", className)}
+      {...props}
+    >
+      {children}
+    </tr>
+  );
+}
+
+export function TableHead({ className, children, ...props }) {
+  return (
+    <th
+      className={cn(
+        "h-10 px-4 text-left align-middle font-medium text-muted-foreground text-xs uppercase tracking-wider",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </th>
+  );
+}
+
+export function TableCell({ className, children, ...props }) {
+  return (
+    <td className={cn("px-4 py-3 align-middle", className)} {...props}>
+      {children}
+    </td>
+  );
+}
+
+export function EmptyState({ icon: Icon, title, description }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      {Icon && <Icon className="h-10 w-10 text-muted-foreground/40 mb-3" />}
+      <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      {description && <p className="text-xs text-muted-foreground/60 mt-1">{description}</p>}
+    </div>
+  );
+}
+
+export function Skeleton({ className }) {
+  return <div className={cn("skeleton h-4", className)} />;
+}
