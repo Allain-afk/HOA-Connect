@@ -103,3 +103,7 @@ HOA-Connect/
 - `hoa_id` already on all tables
 - RLS policies already scoped to `hoa_id`
 - Just need HOA registration flow + tenant routing
+
+### Developers
+- Allain Ralph Legaspi
+- France Laurence Velarde
