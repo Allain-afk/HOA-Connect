@@ -1,7 +1,7 @@
 -- ============================================================
 -- HOA-Connect Fresh Reset
 -- Preserves HOA rows and admin auth/profile records.
--- Removes residents, invoices, payments, audit history,
+-- Removes residents, invoices, payments, notifications, audit history,
 -- and every resident auth user/profile so the project starts clean.
 -- Run in: Supabase Dashboard -> SQL Editor -> New Query -> Run
 -- ============================================================
@@ -9,7 +9,7 @@
 BEGIN;
 
 -- Remove resident-facing transactional data first.
-TRUNCATE TABLE payments, invoices, residents RESTART IDENTITY;
+TRUNCATE TABLE notifications, payments, invoices, residents RESTART IDENTITY;
 TRUNCATE TABLE audit_log RESTART IDENTITY;
 
 -- Remove every resident auth account, including resident profiles that are

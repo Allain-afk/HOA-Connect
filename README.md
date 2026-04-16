@@ -56,7 +56,24 @@ Run [`supabase/006_resident_portal_actions.sql`](./supabase/006_resident_portal_
 - Resident maintenance request submission
 - Community events visibility in the resident portal
 
-### 8. Run the Frontend
+### 8. Enable Mock Online Payment Checkout
+1. Run [`supabase/007_mock_online_payment_methods.sql`](./supabase/007_mock_online_payment_methods.sql) in SQL Editor.
+2. Deploy [`supabase/functions/resident-mock-pay-invoice/index.ts`](./supabase/functions/resident-mock-pay-invoice/index.ts).
+
+```bash
+supabase functions deploy resident-mock-pay-invoice --project-ref <your-project-ref> --no-verify-jwt
+```
+
+### 9. Enable Resident Default Due Day
+Run [`supabase/008_resident_default_due_day.sql`](./supabase/008_resident_default_due_day.sql) in SQL Editor.
+
+### 10. Enable Resident In-App Notifications
+Run [`supabase/009_resident_notifications.sql`](./supabase/009_resident_notifications.sql) in SQL Editor.
+
+### 11. Enable Partial Payment Remaining-Balance Guard
+Run [`supabase/010_payment_remaining_guard.sql`](./supabase/010_payment_remaining_guard.sql) in SQL Editor.
+
+### 12. Run the Frontend
 ```bash
 cd client
 npm run dev
@@ -91,6 +108,10 @@ HOA-Connect/
     |-- 004_reset_preserve_admin.sql
     |-- 005_resident_first_login.sql
     |-- 006_resident_portal_actions.sql
+    |-- 007_mock_online_payment_methods.sql
+    |-- 008_resident_default_due_day.sql
+    |-- 009_resident_notifications.sql
+    |-- 010_payment_remaining_guard.sql
     `-- functions/
 ```
 
@@ -108,6 +129,7 @@ HOA-Connect/
 | Resident management | Ready |
 | Resident portal | Ready |
 | Realtime dashboard updates | Ready |
+| In-app balance due notifications | Ready |
 | SMS and email notifications | Stub only |
 | Payment gateway integration | Stub only |
 
@@ -124,7 +146,7 @@ HOA-Connect/
 
 ## Fresh Reset
 
-Use [`supabase/004_reset_preserve_admin.sql`](./supabase/004_reset_preserve_admin.sql) when you want to wipe residents, invoices, payments, audit history, and resident auth users while preserving HOA rows and admin accounts.
+Use [`supabase/004_reset_preserve_admin.sql`](./supabase/004_reset_preserve_admin.sql) when you want to wipe residents, invoices, payments, notifications, audit history, and resident auth users while preserving HOA rows and admin accounts.
 
 ---
 
@@ -136,7 +158,8 @@ Use [`supabase/004_reset_preserve_admin.sql`](./supabase/004_reset_preserve_admi
 
 ### Notifications
 - `residents.phone` is already stored per resident.
-- `useSendNotification()` is still a stub and can be replaced with Semaphore or Twilio later.
+- Notify now creates resident in-app balance due popups via realtime notifications.
+- SMS/email transport in `useSendNotification()` is still a stub and can be replaced with Semaphore or Twilio later.
 
 ### Multi-tenancy (Phase 2)
 - `hoa_id` already on all tables

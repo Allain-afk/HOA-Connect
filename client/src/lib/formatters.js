@@ -51,6 +51,8 @@ export const periodLabel = (month, year) => {
 export const PAYMENT_METHOD_LABELS = {
   cash: "Cash",
   gcash: "GCash",
+  maya: "Maya",
+  bpi: "BPI",
   bank_transfer: "Bank Transfer",
   paymongo: "PayMongo",
   xendit: "Xendit",

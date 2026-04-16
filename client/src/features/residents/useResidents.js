@@ -84,7 +84,7 @@ export function useActiveResidents() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("residents")
-        .select("id, unit_number, owner_name, email, status, user_id")
+        .select("id, unit_number, owner_name, email, status, user_id, default_due_day")
         .eq("hoa_id", profile.hoa_id)
         .eq("status", "active")
         .order("unit_number");

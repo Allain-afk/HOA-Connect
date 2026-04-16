@@ -1,26 +1,120 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  BellRing,
   Building2,
   CalendarDays,
   CheckCircle2,
   Clock,
   CreditCard,
-  ExternalLink,
   Handshake,
   Loader2,
   LogOut,
   Receipt,
+  ShieldCheck,
   Wrench,
+  X,
 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { FormField, Input, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
-import { supabase } from "../../lib/supabase";
+import { getClosestInvoiceToCurrentPeriod } from "../../lib/invoiceSelection";
+import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
-import { formatPHP, formatDate } from "../../lib/formatters";
+import { PAYMENT_METHOD_LABELS, formatPHP, formatDate } from "../../lib/formatters";
 import { useResidentPortalRealtime } from "../realtime/useHoaRealtime";
+
+const ONLINE_PAYMENT_PROVIDERS = [
+  {
+    id: "gcash",
+    label: "GCash",
+    subtitle: "Pay using your GCash wallet",
+    ringClass: "ring-blue-200",
+    bgClass: "bg-blue-50",
+    badgeClass: "bg-blue-100 text-blue-700",
+  },
+  {
+    id: "maya",
+    label: "Maya",
+    subtitle: "Pay through Maya account",
+    ringClass: "ring-emerald-200",
+    bgClass: "bg-emerald-50",
+    badgeClass: "bg-emerald-100 text-emerald-700",
+  },
+  {
+    id: "bpi",
+    label: "BPI",
+    subtitle: "Pay via BPI Online",
+    ringClass: "ring-red-200",
+    bgClass: "bg-red-50",
+    badgeClass: "bg-red-100 text-red-700",
+  },
+];
+
+const PROVIDER_LOOKUP = ONLINE_PAYMENT_PROVIDERS.reduce((map, provider) => {
+  map[provider.id] = provider;
+  return map;
+}, {});
+
+function hashSeed(seed) {
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function nextHash(hash) {
+  return (Math.imul(hash, 1664525) + 1013904223) >>> 0;
+}
+
+function isFinderPatternCell(row, col, size) {
+  const inTopLeft = row <= 6 && col <= 6;
+  const inTopRight = row <= 6 && col >= size - 7;
+  const inBottomLeft = row >= size - 7 && col <= 6;
+  return inTopLeft || inTopRight || inBottomLeft;
+}
+
+function getFinderPatternValue(row, col, size) {
+  const localRow = row <= 6 ? row : row - (size - 7);
+  const localCol = col <= 6 ? col : col - (size - 7);
+  const border = localRow === 0 || localRow === 6 || localCol === 0 || localCol === 6;
+  const center = localRow >= 2 && localRow <= 4 && localCol >= 2 && localCol <= 4;
+  return border || center;
+}
+
+function MockQrCode({ seed }) {
+  const size = 25;
+  const cells = [];
+  let hash = hashSeed(seed || "hoa-connect-mock");
+
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (isFinderPatternCell(row, col, size)) {
+        if (getFinderPatternValue(row, col, size)) {
+          cells.push({ row, col });
+        }
+        continue;
+      }
+
+      hash = nextHash(hash);
+      if ((hash & 1) === 1) {
+        cells.push({ row, col });
+      }
+    }
+  }
+
+  return (
+    <svg viewBox="0 0 25 25" className="h-52 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-inner">
+      <rect x="0" y="0" width="25" height="25" fill="#ffffff" />
+      {cells.map((cell) => (
+        <rect key={`${cell.row}-${cell.col}`} x={cell.col} y={cell.row} width="1" height="1" fill="#0f172a" />
+      ))}
+    </svg>
+  );
+}
 
 function useResidentPortalData() {
   const { profile } = useAuthStore();
@@ -54,7 +148,24 @@ function useResidentPortalData() {
     enabled: !!resident.data?.id,
   });
 
-  return { resident, invoices };
+  const notifications = useQuery({
+    queryKey: ["portal-notifications", resident.data?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("id, type, title, message, amount_due, due_date, created_at")
+        .eq("resident_id", resident.data.id)
+        .is("read_at", null)
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!resident.data?.id,
+  });
+
+  return { resident, invoices, notifications };
 }
 
 function useCreateMaintenanceRequest() {
@@ -77,6 +188,44 @@ function useCreateMaintenanceRequest() {
   });
 }
 
+function useConfirmMockPortalPayment() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ invoiceId, provider, mockReference }) =>
+      invokeSupabaseFunction("resident-mock-pay-invoice", {
+        invoice_id: invoiceId,
+        provider,
+        mock_reference: mockReference,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["portal-invoices"] });
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+function useMarkResidentNotificationRead() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (notificationId) => {
+      const { error } = await supabase
+        .from("notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("id", notificationId)
+        .is("read_at", null);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["portal-notifications"] });
+    },
+  });
+}
+
 function formatDateTime(value) {
   if (!value) return "TBA";
 
@@ -87,6 +236,19 @@ function formatDateTime(value) {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+function getInvoicePaidSoFar(invoice) {
+  return (invoice?.payments ?? []).reduce((sum, payment) => {
+    return sum + Number(payment?.amount_paid ?? 0);
+  }, 0);
+}
+
+function getInvoiceRemainingDue(invoice) {
+  const totalDue = Number(invoice?.total_due ?? 0);
+  const paidAmount = getInvoicePaidSoFar(invoice);
+
+  return Math.max(totalDue - paidAmount, 0);
 }
 
 const STATUS_ICON = {
@@ -105,12 +267,17 @@ const STATUS_STYLE = {
 
 export default function ResidentPortal() {
   const { logout, profile } = useAuthStore();
-  const { resident, invoices } = useResidentPortalData();
+  const { resident, invoices, notifications } = useResidentPortalData();
   const createMaintenanceRequest = useCreateMaintenanceRequest();
+  const confirmMockPortalPayment = useConfirmMockPortalPayment();
+  const markNotificationRead = useMarkResidentNotificationRead();
 
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
   const [isEventsModalOpen, setIsEventsModalOpen] = useState(false);
+  const [selectedProviderId, setSelectedProviderId] = useState("");
+  const [mockPaymentError, setMockPaymentError] = useState("");
+  const [mockPaymentReceipt, setMockPaymentReceipt] = useState(null);
   const [maintenanceForm, setMaintenanceForm] = useState({
     title: "",
     details: "",
@@ -118,6 +285,8 @@ export default function ResidentPortal() {
   });
   const [maintenanceError, setMaintenanceError] = useState("");
   const [maintenanceSuccess, setMaintenanceSuccess] = useState("");
+  const [activeNotificationId, setActiveNotificationId] = useState(null);
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState([]);
 
   const events = useQuery({
     queryKey: ["portal-events", resident.data?.hoa_id],
@@ -137,6 +306,125 @@ export default function ResidentPortal() {
   });
 
   useResidentPortalRealtime(profile?.id, resident.data?.id);
+
+  const r = resident.data;
+  const invList = invoices.data ?? [];
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+  const nextPeriodDate = new Date(currentYear, currentMonth, 1);
+  const nextMonth = nextPeriodDate.getMonth() + 1;
+  const nextYear = nextPeriodDate.getFullYear();
+
+  const thisMonthInvoices = invList.filter(
+    (invoice) =>
+      Number(invoice.period_month) === currentMonth &&
+      Number(invoice.period_year) === currentYear &&
+      invoice.status !== "void"
+  );
+
+  const thisMonthCurrentDue = thisMonthInvoices.reduce((sum, invoice) => {
+    return sum + getInvoiceRemainingDue(invoice);
+  }, 0);
+
+  const nextMonthInvoices = invList.filter(
+    (invoice) =>
+      Number(invoice.period_month) === nextMonth &&
+      Number(invoice.period_year) === nextYear &&
+      invoice.status !== "void"
+  );
+
+  const nextMonthDue = nextMonthInvoices.reduce((sum, invoice) => {
+    return sum + getInvoiceRemainingDue(invoice);
+  }, 0);
+
+  const nextDueInvoice = nextMonthInvoices[0] ?? null;
+  const todayStart = new Date(currentYear, now.getMonth(), now.getDate());
+  const nextDueDate = nextDueInvoice?.due_date ? new Date(`${nextDueInvoice.due_date}T00:00:00`) : null;
+  const daysUntilNextDue = nextDueDate
+    ? Math.ceil((nextDueDate.getTime() - todayStart.getTime()) / 86400000)
+    : null;
+  const isNextDueWithinWeek =
+    typeof daysUntilNextDue === "number" && daysUntilNextDue >= 0 && daysUntilNextDue <= 7;
+  const heroDueTitle = isNextDueWithinWeek ? "Due Soon" : "This Month's Current Due";
+  const heroCurrentDueLabel = isNextDueWithinWeek ? "Current Month Due" : "This Month's Current Due";
+  const heroDueDescription = isNextDueWithinWeek
+    ? " Your next due date is within a week. Please plan your payment early."
+    : thisMonthCurrentDue === 0
+      ? " You are fully paid for this billing month."
+      : " Please settle your current billing month dues.";
+  const nextDueMetaText = !nextDueInvoice
+    ? "Next month due not generated yet"
+    : isNextDueWithinWeek
+      ? daysUntilNextDue === 0
+        ? `Due today • ${formatPHP(nextMonthDue)}`
+        : `Due in ${daysUntilNextDue} day${daysUntilNextDue === 1 ? "" : "s"} • ${formatPHP(nextMonthDue)}`
+      : `Next month due ${formatPHP(nextMonthDue)}`;
+  const paidThisYear = invList
+    .filter((i) => i.status === "paid" && i.period_year === currentYear)
+    .reduce((s, i) => s + (i.total_due ?? 0), 0);
+
+  const openInvoices = invList.filter((invoice) => ["pending", "overdue", "partial"].includes(invoice.status));
+  const payableInvoice = getClosestInvoiceToCurrentPeriod(openInvoices, now);
+  const selectedProvider = selectedProviderId ? PROVIDER_LOOKUP[selectedProviderId] : null;
+  const mockReference =
+    payableInvoice && selectedProviderId
+      ? `MOCK-${selectedProviderId.toUpperCase()}-${payableInvoice.id.slice(0, 8).toUpperCase()}`
+      : "";
+  const payableInvoicePaidSoFar = payableInvoice ? getInvoicePaidSoFar(payableInvoice) : 0;
+  const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
+  const qrSeed = payableInvoice && selectedProviderId
+    ? `${payableInvoice.id}:${selectedProviderId}:${payableInvoiceRemaining}`
+    : "hoa-connect-resident-mock";
+
+  const upcomingEvents = events.data ?? [];
+  const unreadNotifications = notifications.data ?? [];
+  const activeNotification =
+    unreadNotifications.find((notificationItem) => notificationItem.id === activeNotificationId) ?? null;
+
+  const dismissNotification = useCallback(
+    async (notificationId) => {
+      if (!notificationId) return;
+
+      setDismissedNotificationIds((previous) =>
+        previous.includes(notificationId) ? previous : [...previous, notificationId]
+      );
+      setActiveNotificationId((current) => (current === notificationId ? null : current));
+
+      try {
+        await markNotificationRead.mutateAsync(notificationId);
+      } catch {
+        // Keep the portal responsive even if network write-back fails.
+      }
+    },
+    [markNotificationRead]
+  );
+
+  useEffect(() => {
+    if (unreadNotifications.length === 0) {
+      setActiveNotificationId(null);
+      return;
+    }
+
+    if (activeNotificationId && unreadNotifications.some((item) => item.id === activeNotificationId)) {
+      return;
+    }
+
+    const nextUnread = unreadNotifications.find((item) => !dismissedNotificationIds.includes(item.id));
+    if (nextUnread) {
+      setActiveNotificationId(nextUnread.id);
+    }
+  }, [activeNotificationId, dismissedNotificationIds, unreadNotifications]);
+
+  useEffect(() => {
+    if (!activeNotificationId) return undefined;
+
+    const timer = window.setTimeout(() => {
+      void dismissNotification(activeNotificationId);
+    }, 12000);
+
+    return () => window.clearTimeout(timer);
+  }, [activeNotificationId, dismissNotification]);
 
   if (resident.isLoading) {
     return (
@@ -172,26 +460,32 @@ export default function ResidentPortal() {
     );
   }
 
-  const r = resident.data;
-  const invList = invoices.data ?? [];
+  const handleOpenPayModal = () => {
+    setSelectedProviderId("");
+    setMockPaymentError("");
+    setMockPaymentReceipt(null);
+    setIsPayModalOpen(true);
+  };
 
-  const outstanding = invList
-    .filter((i) => ["pending", "overdue", "partial"].includes(i.status))
-    .reduce((sum, i) => sum + (i.total_due ?? 0), 0);
+  const handleConfirmMockPayment = async () => {
+    if (!payableInvoice || !selectedProviderId) {
+      setMockPaymentError("Select a payment provider to continue.");
+      return;
+    }
 
-  const nextInvoice = invList.find((i) => i.status === "pending" || i.status === "overdue");
-  const paidThisYear = invList
-    .filter((i) => i.status === "paid" && i.period_year === new Date().getFullYear())
-    .reduce((s, i) => s + (i.total_due ?? 0), 0);
+    setMockPaymentError("");
 
-  const openInvoices = invList.filter((invoice) => ["pending", "overdue", "partial"].includes(invoice.status));
-  const payableInvoice = openInvoices.find((invoice) => !!invoice.payment_url) ?? openInvoices[0] ?? null;
+    try {
+      const response = await confirmMockPortalPayment.mutateAsync({
+        invoiceId: payableInvoice.id,
+        provider: selectedProviderId,
+        mockReference,
+      });
 
-  const upcomingEvents = events.data ?? [];
-
-  const handlePayOnline = () => {
-    if (!payableInvoice?.payment_url) return;
-    window.open(payableInvoice.payment_url, "_blank", "noopener,noreferrer");
+      setMockPaymentReceipt(response);
+    } catch (error) {
+      setMockPaymentError(error.message ?? "Could not confirm mock payment.");
+    }
   };
 
   const handleOpenMaintenance = () => {
@@ -256,6 +550,32 @@ export default function ResidentPortal() {
         </div>
       </header>
 
+      {activeNotification && (
+        <div className="pointer-events-none fixed right-4 top-20 z-[80] w-[min(92vw,24rem)]">
+          <div className="pointer-events-auto rounded-2xl border border-blue-200/80 bg-white/95 p-4 shadow-[0_18px_45px_rgba(37,99,235,0.2)] backdrop-blur">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                <BellRing className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-600">Billing Alert</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">{activeNotification.title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{activeNotification.message}</p>
+                <p className="mt-2 text-xs font-medium text-slate-500">{formatDateTime(activeNotification.created_at)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissNotification(activeNotification.id)}
+                className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Dismiss notification"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main className="pt-8 pb-32 px-4 lg:px-6 max-w-7xl mx-auto animate-in fade-in duration-500">
         
         {/* ── Hero Section: The "Atrium" Balance Card ── */}
@@ -268,7 +588,7 @@ export default function ResidentPortal() {
               <div className="absolute top-0 right-0 w-72 h-72 bg-blue-100/40 rounded-full -mr-20 -mt-20 blur-3xl pointer-events-none"></div>
               
               <div className="relative z-10 mb-8">
-                {outstanding === 0 ? (
+                {thisMonthCurrentDue === 0 ? (
                   <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-600 font-bold text-xs mb-6 border border-emerald-100 shadow-sm">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Account in Good Standing
@@ -280,34 +600,51 @@ export default function ResidentPortal() {
                   </span>
                 )}
                 
-                <h1 className="text-4xl lg:text-5xl font-extrabold tracking-tight mb-3 text-slate-900">
-                  {outstanding === 0 ? "You're all set!" : "Balance Due"}
-                </h1>
+                <h1 className="text-4xl lg:text-5xl font-extrabold tracking-tight mb-3 text-slate-900">{heroDueTitle}</h1>
                 <p className="text-slate-500 text-base max-w-md">
                   Welcome back, {r?.owner_name?.split(' ')[0] ?? profile?.full_name?.split(' ')[0]}. 
-                  {outstanding === 0 
-                    ? " Your account is fully up to date. Thank you for being a part of our community."
-                    : " You have outstanding invoices that require your attention."}
+                  {heroDueDescription}
                 </p>
               </div>
 
               <div className="mt-auto flex flex-col sm:flex-row sm:items-end gap-6 relative z-10">
                 <div className="flex flex-col">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-1">Current Balance</span>
-                  <span className={`text-5xl md:text-6xl font-extrabold tracking-tighter ${outstanding > 0 ? "text-red-500" : "text-blue-600"}`}>
-                    {formatPHP(outstanding)}
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-1">{heroCurrentDueLabel}</span>
+                  <span className={`text-5xl md:text-6xl font-extrabold tracking-tighter ${thisMonthCurrentDue > 0 ? "text-red-500" : "text-blue-600"}`}>
+                    {formatPHP(thisMonthCurrentDue)}
                   </span>
                 </div>
-                
-                {nextInvoice && (
-                  <>
-                    <div className="hidden sm:block h-12 w-px bg-slate-200 mx-4"></div>
-                    <div className="flex flex-col bg-slate-50 px-4 py-3 rounded-2xl border border-slate-100 shadow-sm">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Next Due</span>
-                      <span className="text-sm font-bold text-slate-700">{formatDate(nextInvoice.due_date)}</span>
-                    </div>
-                  </>
-                )}
+
+                <>
+                  <div className="hidden sm:block h-12 w-px bg-slate-200 mx-4"></div>
+                  <div
+                    className={`flex flex-col px-4 py-3 rounded-2xl border shadow-sm transition-colors ${
+                      isNextDueWithinWeek
+                        ? "bg-amber-50 border-amber-200"
+                        : "bg-slate-50 border-slate-100"
+                    }`}
+                  >
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-widest mb-0.5 ${
+                        isNextDueWithinWeek ? "text-amber-600" : "text-slate-400"
+                      }`}
+                    >
+                      Next Due
+                    </span>
+                    <span className={`text-sm font-bold ${isNextDueWithinWeek ? "text-amber-800" : "text-slate-700"}`}>
+                      {nextDueInvoice ? formatDate(nextDueInvoice.due_date) : "TBA"}
+                    </span>
+                    <span
+                      className={`mt-1 text-[11px] ${
+                        isNextDueWithinWeek
+                          ? "font-semibold text-amber-700"
+                          : "font-medium text-slate-400"
+                      }`}
+                    >
+                      {nextDueMetaText}
+                    </span>
+                  </div>
+                </>
               </div>
             </div>
 
@@ -315,7 +652,7 @@ export default function ResidentPortal() {
             <div className="xl:col-span-4 flex flex-col md:flex-row xl:flex-col gap-4">
               <button
                 type="button"
-                onClick={() => setIsPayModalOpen(true)}
+                onClick={handleOpenPayModal}
                 className="group relative flex-1 overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-600 to-blue-800 p-7 text-left text-white shadow-[0_12px_30px_rgba(37,99,235,0.3)] transition-all duration-300 hover:shadow-[0_18px_36px_rgba(37,99,235,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 active:scale-[0.99]"
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
@@ -323,11 +660,7 @@ export default function ResidentPortal() {
                 <div className="relative z-10">
                   <h3 className="text-xl font-bold mb-1">Pay Online</h3>
                   <p className="text-blue-100 text-xs font-medium">
-                    {payableInvoice
-                      ? payableInvoice.payment_url
-                        ? "Open your secure payment link"
-                        : "View invoice payment instructions"
-                      : "Review your latest billing summary"}
+                    {payableInvoice ? "Choose GCash, Maya, or BPI and scan a mock QR" : "Review your latest billing summary"}
                   </p>
                 </div>
               </button>
@@ -372,7 +705,12 @@ export default function ResidentPortal() {
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {invList.map((inv) => (
+                  {invList.map((inv) => {
+                    const invoicePaidSoFar = getInvoicePaidSoFar(inv);
+                    const invoiceRemainingDue = getInvoiceRemainingDue(inv);
+                    const isInvoiceSettled = invoiceRemainingDue <= 0;
+
+                    return (
                     <div key={inv.id} className="group p-4 lg:p-5 rounded-2xl hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                       
                       {/* Icon */}
@@ -402,8 +740,15 @@ export default function ResidentPortal() {
                       {/* Value and Status */}
                       <div className="text-left sm:text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-start mt-2 sm:mt-0 w-full sm:w-auto border-t sm:border-0 border-slate-100 pt-3 sm:pt-0">
                         <div>
-                          <span className="block font-extrabold text-slate-900 text-lg sm:text-base">{formatPHP(inv.total_due)}</span>
-                          <span className="text-[11px] font-medium text-slate-400 block sm:mt-0.5">Due {formatDate(inv.due_date)}</span>
+                          <span className={`block font-extrabold text-lg sm:text-base ${isInvoiceSettled ? "text-emerald-600" : "text-slate-900"}`}>
+                            {formatPHP(invoiceRemainingDue)}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-400 block sm:mt-0.5">
+                            {isInvoiceSettled ? "Settled" : "Remaining due"} - Due {formatDate(inv.due_date)}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-400 block sm:mt-0.5">
+                            Total {formatPHP(inv.total_due)} - Paid {formatPHP(invoicePaidSoFar)}
+                          </span>
                         </div>
                         <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mt-2 ${STATUS_STYLE[inv.status] || "bg-slate-100 text-slate-600"}`}>
                           {inv.status}
@@ -411,7 +756,8 @@ export default function ResidentPortal() {
                       </div>
                       
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
             </div>
@@ -466,45 +812,122 @@ export default function ResidentPortal() {
 
       <Modal open={isPayModalOpen} onClose={() => setIsPayModalOpen(false)} title="Pay Online" size="sm">
         <div className="space-y-4">
-          {payableInvoice ? (
+          {!payableInvoice ? (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+              You currently have no open invoices. Your account is up to date.
+            </div>
+          ) : mockPaymentReceipt ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-emerald-900">Mock payment confirmed</p>
+                    <p className="mt-1 text-sm text-emerald-800">
+                      Your admin ledger is now updated through the simulated resident online payment flow.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Transaction Details</p>
+                <p className="mt-2 font-semibold text-slate-900">{payableInvoice.period_label}</p>
+                <p className="mt-1 text-slate-600">Amount: {formatPHP(mockPaymentReceipt.amount_paid ?? payableInvoiceRemaining)}</p>
+                <p className="mt-1 text-slate-600">
+                  Method: {PAYMENT_METHOD_LABELS[mockPaymentReceipt.payment_method] ?? (selectedProvider?.label ?? "Online")}
+                </p>
+                <p className="mt-1 text-slate-600">Reference: {mockPaymentReceipt.reference_no ?? mockReference}</p>
+              </div>
+
+              <Button type="button" className="w-full" onClick={() => setIsPayModalOpen(false)}>
+                Close
+              </Button>
+            </div>
+          ) : (
             <>
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Invoice</p>
                 <p className="mt-1 text-sm font-bold text-slate-900">{payableInvoice.period_label}</p>
                 <p className="mt-0.5 text-xs text-slate-500">Due {formatDate(payableInvoice.due_date)}</p>
-                <p className="mt-2 text-xl font-extrabold text-blue-700">{formatPHP(payableInvoice.total_due)}</p>
+                <p className="mt-2 text-xl font-extrabold text-blue-700">{formatPHP(payableInvoiceRemaining)}</p>
+                <p className="mt-1 text-[11px] font-medium text-slate-500">
+                  Remaining due - Total {formatPHP(payableInvoice.total_due)} - Paid {formatPHP(payableInvoicePaidSoFar)}
+                </p>
               </div>
 
-              {payableInvoice.payment_url ? (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
-                  A payment link is available for this invoice. Tap the button below to continue securely.
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Registered Online Payments</p>
+                <div className="grid grid-cols-1 gap-2">
+                  {ONLINE_PAYMENT_PROVIDERS.map((provider) => {
+                    const isSelected = selectedProviderId === provider.id;
+                    return (
+                      <button
+                        key={provider.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProviderId(provider.id);
+                          setMockPaymentError("");
+                        }}
+                        className={`rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
+                          isSelected
+                            ? `border-blue-300 ${provider.bgClass} ring-1 ${provider.ringClass}`
+                            : "border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/40"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-bold text-slate-900">{provider.label}</p>
+                            <p className="text-xs text-slate-500">{provider.subtitle}</p>
+                          </div>
+                          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${provider.badgeClass}`}>
+                            QR
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-                  Online payment link is not yet configured for this invoice. Please contact your HOA admin for available payment options.
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                <div className="flex flex-col items-center gap-3">
+                  <MockQrCode seed={qrSeed} />
+                  <div className="text-center">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Mock Scan Reference</p>
+                    <p className="mt-1 font-mono text-xs font-bold text-slate-800">{mockReference || "Select a provider to generate QR"}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                This is a mock payment integration for UI testing. Clicking Done Paying simulates a successful online payment and updates the admin ledger.
+              </div>
+
+              {mockPaymentError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
+                  {mockPaymentError}
                 </div>
               )}
-            </>
-          ) : (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
-              You currently have no open invoices. Your account is up to date.
-            </div>
-          )}
 
-          <div className="flex gap-2 pt-1">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => setIsPayModalOpen(false)}>
-              Close
-            </Button>
-            <Button
-              type="button"
-              className="flex-1"
-              onClick={handlePayOnline}
-              disabled={!payableInvoice?.payment_url}
-            >
-              <ExternalLink className="h-4 w-4" />
-              Open Link
-            </Button>
-          </div>
+              <div className="flex gap-2 pt-1">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setIsPayModalOpen(false)}>
+                  Close
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  onClick={handleConfirmMockPayment}
+                  disabled={!selectedProviderId || confirmMockPortalPayment.isPending}
+                >
+                  {confirmMockPortalPayment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                  {confirmMockPortalPayment.isPending ? "Processing..." : "Done Paying"}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </Modal>
 

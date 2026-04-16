@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Bell, Coins, Plus, RefreshCw } from "lucide-react";
+import { Bell, Coins, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "../../components/layout/AppShell";
 import { Card, CardContent } from "../../components/ui/Card";
@@ -73,7 +73,7 @@ export default function InvoiceList() {
   };
 
   const handleVoid = (invoice) => {
-    if (!window.confirm(`Void invoice for ${invoice.residents?.owner_name} (${invoice.period_label})?`)) {
+    if (!window.confirm(`Delete invoice for ${invoice.residents?.owner_name} (${invoice.period_label})? This permanently removes the invoice and linked payment/notification records.`)) {
       return;
     }
 
@@ -269,8 +269,8 @@ export default function InvoiceList() {
                                   onClick={() => handleVoid(invoice)}
                                   disabled={isVoiding}
                                 >
-                                  <Ban className="h-3.5 w-3.5" />
-                                  {isVoiding ? "Voiding..." : "Void"}
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  {isVoiding ? "Deleting..." : "Delete"}
                                 </Button>
                               )}
                               {!canCollect && !canNotify && !canVoid && (

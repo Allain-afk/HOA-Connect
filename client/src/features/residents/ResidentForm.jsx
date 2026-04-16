@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
-import { FormField, Input } from "../../components/ui/Form";
+import { FormField, Input, Select } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useCreateResident, useUpdateResident } from "./useResidents";
+
+const DUE_DAY_OPTIONS = Array.from({ length: 28 }, (_, index) => index + 1);
 
 function createInitialForm(resident) {
   return {
@@ -12,6 +14,7 @@ function createInitialForm(resident) {
     email: resident?.email ?? "",
     phone: resident?.phone ?? "",
     monthly_dues: resident?.monthly_dues ?? "",
+    default_due_day: String(resident?.default_due_day ?? 1),
   };
 }
 
@@ -31,7 +34,13 @@ export function ResidentForm({ open, onClose, resident }) {
     const payload = {
       ...form,
       monthly_dues: parseFloat(form.monthly_dues),
+      default_due_day: parseInt(form.default_due_day, 10),
     };
+
+    if (!Number.isInteger(payload.default_due_day) || payload.default_due_day < 1 || payload.default_due_day > 28) {
+      setError("Default due day must be a whole number between 1 and 28.");
+      return;
+    }
 
     if (isEdit) {
       update(
@@ -50,9 +59,9 @@ export function ResidentForm({ open, onClose, resident }) {
   });
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? "Edit Resident" : "Add Resident"} size="sm">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+    <Modal open={open} onClose={onClose} title={isEdit ? "Edit Resident" : "Add Resident"} size="md">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Unit Number" className="col-span-1">
             <Input id="unit_number" placeholder="A-101" required {...field("unit_number")} />
           </FormField>
@@ -67,6 +76,25 @@ export function ResidentForm({ open, onClose, resident }) {
               {...field("monthly_dues")}
             />
           </FormField>
+        </div>
+
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">Billing Defaults</p>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr] sm:items-end">
+            <FormField label="Default Due Day" className="mb-0">
+              <Select id="default_due_day" {...field("default_due_day")}>
+                {DUE_DAY_OPTIONS.map((day) => (
+                  <option key={day} value={day}>
+                    Day {day}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <p className="text-xs text-blue-700">
+              Resident invoices will default to <strong>day {form.default_due_day || "1"}</strong> each month.
+              Admin can still override due date later during invoice generation.
+            </p>
+          </div>
         </div>
 
         <FormField label="Full Name">

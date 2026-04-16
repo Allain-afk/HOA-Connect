@@ -2,20 +2,32 @@ import { useState } from "react";
 import { Loader2, Zap } from "lucide-react";
 import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
-import { FormField, Select } from "../../components/ui/Form";
+import { FormField, Input, Select } from "../../components/ui/Form";
 import { useGenerateInvoices } from "./useInvoices";
 import { useActiveResidents } from "../residents/useResidents";
 
 const ALL_ACTIVE_RESIDENTS = "__all__";
+
+function toDateInputValue(year, month, day = 1) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 export function GenerateInvoicesModal({ open, onClose }) {
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [residentId, setResidentId] = useState(ALL_ACTIVE_RESIDENTS);
+  const [dueDateMode, setDueDateMode] = useState("resident_default");
+  const [customDueDate, setCustomDueDate] = useState(() =>
+    toDateInputValue(now.getFullYear(), now.getMonth() + 1, 1)
+  );
   const [result, setResult] = useState(null);
   const { data: residents } = useActiveResidents();
   const { mutate: generate, isPending } = useGenerateInvoices();
+
+  const selectedResident =
+    residentId === ALL_ACTIVE_RESIDENTS ? null : (residents ?? []).find((resident) => resident.id === residentId);
+  const previewDueDay = selectedResident?.default_due_day ?? 1;
 
   const months = Array.from({ length: 12 }, (_, index) => ({
     v: index + 1,
@@ -25,11 +37,19 @@ export function GenerateInvoicesModal({ open, onClose }) {
 
   const handleGenerate = () => {
     setResult(null);
+
+    if (dueDateMode === "custom" && !customDueDate) {
+      setResult({ error: "Please choose a custom due date." });
+      return;
+    }
+
     generate(
       {
         month: Number(month),
         year: Number(year),
         residentId: residentId === ALL_ACTIVE_RESIDENTS ? null : residentId,
+        dueDateMode,
+        customDueDate: dueDateMode === "custom" ? customDueDate : null,
       },
       {
         onSuccess: (response) => setResult(response),
@@ -41,6 +61,8 @@ export function GenerateInvoicesModal({ open, onClose }) {
   const handleClose = () => {
     setResult(null);
     setResidentId(ALL_ACTIVE_RESIDENTS);
+    setDueDateMode("resident_default");
+    setCustomDueDate(toDateInputValue(Number(year), Number(month), 1));
     onClose();
   };
 
@@ -64,7 +86,16 @@ export function GenerateInvoicesModal({ open, onClose }) {
 
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Month">
-            <Select value={month} onChange={(event) => setMonth(event.target.value)}>
+            <Select
+              value={month}
+              onChange={(event) => {
+                const nextMonth = Number(event.target.value);
+                setMonth(nextMonth);
+                if (dueDateMode === "custom") {
+                  setCustomDueDate(toDateInputValue(Number(year), nextMonth, 1));
+                }
+              }}
+            >
               {months.map((item) => (
                 <option key={item.v} value={item.v}>
                   {item.l}
@@ -73,7 +104,16 @@ export function GenerateInvoicesModal({ open, onClose }) {
             </Select>
           </FormField>
           <FormField label="Year">
-            <Select value={year} onChange={(event) => setYear(event.target.value)}>
+            <Select
+              value={year}
+              onChange={(event) => {
+                const nextYear = Number(event.target.value);
+                setYear(nextYear);
+                if (dueDateMode === "custom") {
+                  setCustomDueDate(toDateInputValue(nextYear, Number(month), 1));
+                }
+              }}
+            >
               {years.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -82,6 +122,30 @@ export function GenerateInvoicesModal({ open, onClose }) {
             </Select>
           </FormField>
         </div>
+
+        <FormField label="Due Date Rule">
+          <Select value={dueDateMode} onChange={(event) => setDueDateMode(event.target.value)}>
+            <option value="resident_default">Use resident default due day</option>
+            <option value="custom">Set one custom due date for this run</option>
+          </Select>
+        </FormField>
+
+        {dueDateMode === "custom" ? (
+          <FormField label="Custom Due Date">
+            <Input
+              type="date"
+              value={customDueDate}
+              onChange={(event) => setCustomDueDate(event.target.value)}
+              required
+            />
+          </FormField>
+        ) : (
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
+            {selectedResident
+              ? `This run will use Unit ${selectedResident.unit_number}'s saved default due day: ${previewDueDay}.`
+              : "Each resident will use their saved default due day (1-28)."}
+          </div>
+        )}
 
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
           <strong>Penalty rule:</strong> A fixed PHP 5.00 penalty is applied to overdue

@@ -30,6 +30,11 @@ export function useAdminHoaRealtime(hoaId) {
         { event: "*", schema: "public", table: "payments", filter: `hoa_id=eq.${hoaId}` },
         invalidateAdminQueries
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notifications", filter: `hoa_id=eq.${hoaId}` },
+        invalidateAdminQueries
+      )
       .subscribe();
 
     return () => {
@@ -66,6 +71,13 @@ export function useResidentPortalRealtime(profileId, residentId) {
           { event: "*", schema: "public", table: "payments", filter: `resident_id=eq.${residentId}` },
           () => {
             queryClient.invalidateQueries({ queryKey: ["portal-invoices"] });
+          }
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "notifications", filter: `resident_id=eq.${residentId}` },
+          () => {
+            queryClient.invalidateQueries({ queryKey: ["portal-notifications"] });
           }
         );
     }

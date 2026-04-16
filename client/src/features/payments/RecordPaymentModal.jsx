@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
+import { sortInvoicesByClosestPeriod } from "../../lib/invoiceSelection";
 import { Modal } from "../../components/ui/Modal";
 import { formatPHP } from "../../lib/formatters";
 import { useAuthStore } from "../../store/authStore";
@@ -10,7 +11,19 @@ import { useInvoices } from "../invoicing/useInvoices";
 import { useResidents } from "../residents/useResidents";
 import { useRecordPayment } from "./usePayments";
 
-const METHODS = ["cash", "gcash", "bank_transfer", "paymongo", "xendit", "other"];
+const METHODS = ["cash", "gcash", "maya", "bpi", "bank_transfer", "paymongo", "xendit", "other"];
+
+function getInvoicePaidSoFar(invoice) {
+  return (invoice?.payments ?? []).reduce((sum, payment) => {
+    return sum + Number(payment?.amount_paid ?? 0);
+  }, 0);
+}
+
+function getInvoiceRemainingDue(invoice) {
+  const totalDue = Number(invoice?.total_due ?? 0);
+  const paidSoFar = getInvoicePaidSoFar(invoice);
+  return Math.max(totalDue - paidSoFar, 0);
+}
 
 function createDefaultForm(defaultResidentId = "", defaultInvoiceId = "") {
   return {
@@ -40,12 +53,37 @@ export function RecordPaymentModal({
   );
   const { mutate: record, isPending } = useRecordPayment();
 
-  const unpaidInvoices = (invoices ?? []).filter((invoice) =>
-    ["pending", "overdue", "partial"].includes(invoice.status)
+  const unpaidInvoices = useMemo(
+    () =>
+      (invoices ?? []).filter((invoice) =>
+        ["pending", "overdue", "partial"].includes(invoice.status) &&
+        getInvoiceRemainingDue(invoice) > 0
+      ),
+    [invoices]
   );
-  const selectedInvoice = unpaidInvoices.find((invoice) => invoice.id === form.invoice_id);
+  const sortedUnpaidInvoices = useMemo(
+    () => sortInvoicesByClosestPeriod(unpaidInvoices),
+    [unpaidInvoices]
+  );
+  const selectedInvoice = sortedUnpaidInvoices.find((invoice) => invoice.id === form.invoice_id);
+  const selectedInvoicePaidSoFar = selectedInvoice ? getInvoicePaidSoFar(selectedInvoice) : 0;
+  const selectedInvoiceRemaining = selectedInvoice ? getInvoiceRemainingDue(selectedInvoice) : 0;
   const displayedAmount =
-    form.amount_paid || (selectedInvoice ? String(selectedInvoice.total_due ?? "") : "");
+    form.amount_paid || (selectedInvoice ? String(selectedInvoiceRemaining) : "");
+
+  useEffect(() => {
+    if (!form.resident_id) return;
+    if (sortedUnpaidInvoices.length === 0) return;
+
+    const selectedStillValid = sortedUnpaidInvoices.some((invoice) => invoice.id === form.invoice_id);
+    if (selectedStillValid) return;
+
+    setForm((previous) => ({
+      ...previous,
+      invoice_id: sortedUnpaidInvoices[0].id,
+      amount_paid: "",
+    }));
+  }, [form.invoice_id, form.resident_id, sortedUnpaidInvoices]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -59,6 +97,11 @@ export function RecordPaymentModal({
     const amount = parseFloat(displayedAmount);
     if (!amount || amount <= 0) {
       setError("Enter a valid amount.");
+      return;
+    }
+
+    if (selectedInvoice && amount > selectedInvoiceRemaining) {
+      setError(`Amount exceeds remaining due of ${formatPHP(selectedInvoiceRemaining)}.`);
       return;
     }
 
@@ -124,9 +167,9 @@ export function RecordPaymentModal({
               required
             >
               <option value="">- Select invoice -</option>
-              {unpaidInvoices.map((invoice) => (
+              {sortedUnpaidInvoices.map((invoice) => (
                 <option key={invoice.id} value={invoice.id}>
-                  {invoice.period_label} - {formatPHP(invoice.total_due)} [{invoice.status}]
+                  {invoice.period_label} - Remaining {formatPHP(getInvoiceRemainingDue(invoice))} [{invoice.status}]
                 </option>
               ))}
             </Select>
@@ -138,6 +181,14 @@ export function RecordPaymentModal({
             <div className="flex justify-between">
               <span className="text-muted-foreground">Invoice total</span>
               <span className="font-semibold">{formatPHP(selectedInvoice.total_due)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Paid so far</span>
+              <span className="font-semibold text-emerald-600">{formatPHP(selectedInvoicePaidSoFar)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Remaining due</span>
+              <span className="font-semibold text-amber-600">{formatPHP(selectedInvoiceRemaining)}</span>
             </div>
             {selectedInvoice.penalty_amount > 0 && (
               <div className="flex justify-between">
@@ -196,7 +247,7 @@ export function RecordPaymentModal({
 
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
           The invoice status updates automatically after saving. Full balance becomes
-          <strong> Paid</strong>; any remaining balance becomes <strong>Partial</strong>.
+          <strong> Paid</strong>; any remaining balance becomes <strong>Partial</strong>. Payments above the remaining due are blocked.
         </div>
 
         <div className="flex gap-2 pt-1">

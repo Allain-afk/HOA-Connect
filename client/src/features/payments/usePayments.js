@@ -28,6 +28,44 @@ export function useRecordPayment() {
   const { profile } = useAuthStore();
   return useMutation({
     mutationFn: async (payment) => {
+      const { data: invoice, error: invoiceError } = await supabase
+        .from("invoices")
+        .select("id, hoa_id, resident_id, status, total_due, payments(amount_paid)")
+        .eq("id", payment.invoice_id)
+        .single();
+
+      if (invoiceError) throw invoiceError;
+      if (!invoice) throw new Error("Invoice was not found.");
+
+      if (invoice.hoa_id !== profile.hoa_id) {
+        throw new Error("Invoice is outside of your HOA scope.");
+      }
+
+      if (invoice.resident_id !== payment.resident_id) {
+        throw new Error("Selected resident does not match the invoice.");
+      }
+
+      if (invoice.status === "void") {
+        throw new Error("Cannot record payment for a deleted or void invoice.");
+      }
+
+      const alreadyPaid = (invoice.payments ?? []).reduce(
+        (sum, row) => sum + Number(row?.amount_paid ?? 0),
+        0
+      );
+      const remainingDue = Math.max(Number(invoice.total_due ?? 0) - alreadyPaid, 0);
+      const amountPaid = Number(payment.amount_paid ?? 0);
+
+      if (amountPaid <= 0) {
+        throw new Error("Payment amount must be greater than zero.");
+      }
+
+      if (amountPaid > remainingDue) {
+        throw new Error(
+          `Payment exceeds the remaining due of PHP ${remainingDue.toFixed(2)}.`
+        );
+      }
+
       const { data, error } = await supabase
         .from("payments")
         .insert({ ...payment, hoa_id: profile.hoa_id })
