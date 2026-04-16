@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Building2, Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Building2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { Button } from "../../components/ui/Button";
@@ -33,7 +33,7 @@ function FloatingBg() {
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { fetchProfile, setSession } = useAuthStore();
+  const { fetchProfile, fetchResidentAccess, setSession } = useAuthStore();
   const [form, setForm] = useState({ email: "", password: "" });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,7 +52,14 @@ export default function LoginPage() {
       setSession(data.session);
       const profile = await fetchProfile(data.user.id);
       if (profile?.role === "admin") navigate("/admin");
-      else navigate("/portal");
+      else {
+        const residentAccess = await fetchResidentAccess(data.user.id);
+        if (residentAccess?.requires_password_change) {
+          navigate("/portal/setup-password");
+        } else {
+          navigate("/portal");
+        }
+      }
     } catch (err) {
       setError(err.message ?? "Login failed. Please try again.");
     } finally {
@@ -141,11 +148,8 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <p className="text-center text-sm text-muted-foreground mt-8">
-              Don't have an account?{" "}
-              <Link to="/signup" className="text-foreground font-semibold hover:underline underline-offset-4">
-                Sign up
-              </Link>
+            <p className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">
+              Resident access is created by your HOA admin. Contact the admin if you still need portal credentials.
             </p>
 
             {/* Demo box */}

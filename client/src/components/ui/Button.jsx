@@ -1,3 +1,4 @@
+import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 import { cn } from "../../lib/utils";
 
@@ -32,10 +33,15 @@ const buttonVariants = cva(
   }
 );
 
-export function Button({ className, variant, size, children, ...props }) {
+export function Button({ className, variant, size, children, asChild = false, type, ...props }) {
+  const Comp = asChild ? Slot : "button";
   return (
-    <button className={cn(buttonVariants({ variant, size, className }))} {...props}>
+    <Comp
+      className={cn(buttonVariants({ variant, size, className }))}
+      type={asChild ? undefined : (type ?? "button")}
+      {...props}
+    >
       {children}
-    </button>
+    </Comp>
   );
 }

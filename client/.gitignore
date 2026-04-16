@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+# ENV files will be ignored, but you can create a .env.example file with the keys and example values
+.env
+.env.*.local
+
+
+# SQL queries
+supabase
+

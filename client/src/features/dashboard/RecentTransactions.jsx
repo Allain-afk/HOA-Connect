@@ -1,53 +1,80 @@
-import { PAYMENT_METHOD_LABELS, formatPHP, formatRelativeTime } from "../../lib/formatters";
+import { Link } from "react-router-dom";
+import { Button } from "../../components/ui/Button";
 import { Skeleton } from "../../components/ui/Table";
+import { PAYMENT_METHOD_LABELS, formatPHP, formatRelativeTime } from "../../lib/formatters";
 
 const METHOD_BADGE = {
-  cash:          "bg-slate-100 text-slate-700",
-  gcash:         "bg-blue-100 text-blue-700",
+  cash: "bg-slate-100 text-slate-700",
+  gcash: "bg-blue-100 text-blue-700",
   bank_transfer: "bg-purple-100 text-purple-700",
-  paymongo:      "bg-emerald-100 text-emerald-700",
-  xendit:        "bg-indigo-100 text-indigo-700",
-  other:         "bg-slate-100 text-slate-700",
+  paymongo: "bg-emerald-100 text-emerald-700",
+  xendit: "bg-indigo-100 text-indigo-700",
+  other: "bg-slate-100 text-slate-700",
 };
 
 export function RecentTransactions({ data, loading }) {
   return (
-    <div className="bg-white rounded-[2rem] shadow-[0_12px_40px_rgba(37,99,235,0.03)] border border-slate-50 overflow-hidden">
-      <div className="px-8 pt-8 pb-4 flex items-center justify-between">
-        <h3 className="text-xl font-bold text-slate-900 tracking-tight">Recent Payments</h3>
-        <button className="text-blue-600 font-bold text-sm hover:underline">View All Ledger</button>
+    <div className="overflow-hidden rounded-[2rem] border border-slate-50 bg-white shadow-[0_12px_40px_rgba(37,99,235,0.03)]">
+      <div className="flex items-center justify-between px-8 pb-4 pt-8">
+        <div>
+          <h3 className="text-xl font-bold tracking-tight text-slate-900">Recent Payments</h3>
+          <p className="mt-1 text-sm text-slate-500">The latest posted collections across the association.</p>
+        </div>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/admin/payments">Open Payments Page</Link>
+        </Button>
       </div>
-      
+
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-slate-50/50">
-              <th className="px-8 py-4 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400">Resident</th>
-              <th className="px-4 py-4 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400">Unit Number</th>
-              <th className="px-4 py-4 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400">Amount · Method</th>
-              <th className="px-8 py-4 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400 text-right">Status</th>
+              <th className="px-8 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Resident</th>
+              <th className="px-4 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Unit Number</th>
+              <th className="px-4 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Amount / Method</th>
+              <th className="px-8 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">When</th>
             </tr>
           </thead>
-          <tbody className="">
+          <tbody>
             {loading ? (
-              [...Array(4)].map((_, i) => (
-                <tr key={i}>
-                  <td className="px-8 py-5"><div className="flex gap-4"><Skeleton className="h-10 w-10 rounded-full" /><div><Skeleton className="h-4 w-24 mb-1"/><Skeleton className="h-3 w-16" /></div></div></td>
-                  <td className="px-4 py-5"><Skeleton className="h-4 w-12" /></td>
-                  <td className="px-4 py-5"><Skeleton className="h-4 w-20 mb-1" /><Skeleton className="h-3 w-12" /></td>
-                  <td className="px-8 py-5 text-right"><Skeleton className="h-6 w-16 ml-auto rounded-full" /></td>
+              [...Array(4)].map((_, index) => (
+                <tr key={index}>
+                  <td className="px-8 py-5">
+                    <div className="flex gap-4">
+                      <Skeleton className="h-10 w-10 rounded-full" />
+                      <div>
+                        <Skeleton className="mb-1 h-4 w-24" />
+                        <Skeleton className="h-3 w-16" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-5">
+                    <Skeleton className="h-4 w-12" />
+                  </td>
+                  <td className="px-4 py-5">
+                    <Skeleton className="mb-1 h-4 w-20" />
+                    <Skeleton className="h-3 w-12" />
+                  </td>
+                  <td className="px-8 py-5 text-right">
+                    <Skeleton className="ml-auto h-6 w-16 rounded-full" />
+                  </td>
                 </tr>
               ))
             ) : (data ?? []).length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-8 py-12 text-center text-slate-500 font-medium">No payments recorded yet</td>
+                <td colSpan={4} className="px-8 py-12 text-center font-medium text-slate-500">
+                  No payments recorded yet
+                </td>
               </tr>
             ) : (
               (data ?? []).map((payment) => (
-                <tr key={payment.id} className="group hover:bg-slate-50/80 transition-colors border-t border-slate-50">
+                <tr
+                  key={payment.id}
+                  className="group border-t border-slate-50 transition-colors hover:bg-slate-50/80"
+                >
                   <td className="px-8 py-5">
                     <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-blue-50 flex items-center justify-center font-bold text-xs text-blue-600 shrink-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">
                         {payment.residents?.owner_name?.[0]?.toUpperCase() ?? "?"}
                       </div>
                       <div>
@@ -61,12 +88,12 @@ export function RecentTransactions({ data, loading }) {
                   </td>
                   <td className="px-4 py-5">
                     <p className="text-sm font-bold text-slate-900">{formatPHP(payment.amount_paid)}</p>
-                    <span className={`inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${METHOD_BADGE[payment.payment_method] ?? METHOD_BADGE.other}`}>
+                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${METHOD_BADGE[payment.payment_method] ?? METHOD_BADGE.other}`}>
                       {PAYMENT_METHOD_LABELS[payment.payment_method] ?? "Other"}
                     </span>
                   </td>
                   <td className="px-8 py-5 text-right">
-                    <span className="inline-flex items-center px-4 py-1.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 uppercase tracking-widest">
+                    <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-4 py-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-600">
                       {formatRelativeTime(payment.paid_at)}
                     </span>
                   </td>
@@ -76,10 +103,12 @@ export function RecentTransactions({ data, loading }) {
           </tbody>
         </table>
       </div>
-      
-      {(!loading && (data ?? []).length > 0) && (
-        <div className="p-6 text-center bg-slate-50/30 border-t border-slate-50">
-          <button className="text-xs font-bold text-slate-400 uppercase tracking-widest hover:text-blue-600 transition-colors">Load More Transactions</button>
+
+      {!loading && (data ?? []).length > 0 && (
+        <div className="border-t border-slate-50 bg-slate-50/30 p-6 text-center">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/admin/payments">View the full payment ledger</Link>
+          </Button>
         </div>
       )}
     </div>

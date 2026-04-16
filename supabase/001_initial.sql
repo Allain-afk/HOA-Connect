@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS residents (
   owner_name      TEXT NOT NULL,
   email           TEXT,
   phone           TEXT,
+  requires_password_change BOOLEAN NOT NULL DEFAULT FALSE,
+  password_changed_at TIMESTAMPTZ,
   monthly_dues    NUMERIC(10,2) NOT NULL DEFAULT 500.00,
   status          TEXT CHECK(status IN ('active', 'inactive')) DEFAULT 'active',
   created_at      TIMESTAMPTZ DEFAULT NOW(),

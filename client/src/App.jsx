@@ -6,27 +6,57 @@ import { supabase } from "./lib/supabase";
 import { useAuthStore } from "./store/authStore";
 
 function AuthSync() {
-  const { setSession, fetchProfile, setLoading } = useAuthStore();
+  const { setSession, setProfile, setResidentAccess, fetchProfile, fetchResidentAccess, setLoading } = useAuthStore();
 
   useEffect(() => {
-    // Get current session on mount
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    let disposed = false;
+
+    const syncAuthState = async (session) => {
       setSession(session);
-      if (session?.user?.id) {
-        fetchProfile(session.user.id).finally(() => setLoading(false));
+
+      if (!session?.user?.id) {
+        setProfile(null);
+        setResidentAccess(null);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      const profile = await fetchProfile(session.user.id);
+
+      if (profile?.role === "resident") {
+        await fetchResidentAccess(session.user.id);
       } else {
+        setResidentAccess(null);
+      }
+
+      if (!disposed) {
         setLoading(false);
       }
+    };
+
+    // Get current session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      syncAuthState(session);
     });
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user?.id) fetchProfile(session.user.id);
+      syncAuthState(session);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      disposed = true;
+      subscription.unsubscribe();
+    };
+  }, [
+    fetchProfile,
+    fetchResidentAccess,
+    setLoading,
+    setProfile,
+    setResidentAccess,
+    setSession,
+  ]);
 
   return null;
 }

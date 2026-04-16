@@ -1,17 +1,17 @@
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import LoginPage from "../features/auth/LoginPage";
-import SignupPage from "../features/auth/SignupPage";
 import FinancialDashboard from "../features/dashboard/FinancialDashboard";
 import InvoiceList from "../features/invoicing/InvoiceList";
 import ResidentList from "../features/residents/ResidentList";
 import PaymentList from "../features/payments/PaymentList";
+import ResidentFirstLoginPasswordPage from "../features/resident-portal/ResidentFirstLoginPasswordPage";
 import ResidentPortal from "../features/resident-portal/ResidentPortal";
 
 const router = createBrowserRouter([
   { path: "/",       element: <Navigate to="/login" replace /> },
   { path: "/login",  element: <LoginPage /> },
-  { path: "/signup", element: <SignupPage /> },
+  { path: "/signup", element: <Navigate to="/login" replace /> },
 
   // Admin routes
   {
@@ -32,6 +32,14 @@ const router = createBrowserRouter([
   },
 
   // Resident portal
+  {
+    path: "/portal/setup-password",
+    element: (
+      <ProtectedRoute requiredRole="resident" allowPasswordSetup>
+        <ResidentFirstLoginPasswordPage />
+      </ProtectedRoute>
+    ),
+  },
   {
     path: "/portal",
     element: <ProtectedRoute requiredRole="resident"><ResidentPortal /></ProtectedRoute>,

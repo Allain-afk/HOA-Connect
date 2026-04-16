@@ -1,8 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
-import { Building2, LogOut, CreditCard, Clock, CheckCircle2, AlertCircle, ChevronRight, Handshake, Wrench, CalendarDays, Receipt } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  Handshake,
+  Loader2,
+  LogOut,
+  Receipt,
+  Wrench,
+} from "lucide-react";
+import { Button } from "../../components/ui/Button";
+import { FormField, Input, Textarea } from "../../components/ui/Form";
+import { Modal } from "../../components/ui/Modal";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { formatPHP, formatDate } from "../../lib/formatters";
+import { useResidentPortalRealtime } from "../realtime/useHoaRealtime";
 
 function useResidentPortalData() {
   const { profile } = useAuthStore();
@@ -39,6 +57,38 @@ function useResidentPortalData() {
   return { resident, invoices };
 }
 
+function useCreateMaintenanceRequest() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload) => {
+      const { data, error } = await supabase
+        .from("maintenance_requests")
+        .insert(payload)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["portal-maintenance"] });
+    },
+  });
+}
+
+function formatDateTime(value) {
+  if (!value) return "TBA";
+
+  return new Intl.DateTimeFormat("en-PH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
 const STATUS_ICON = {
   paid:    <CheckCircle2 className="h-5 w-5 text-emerald-500" />,
   pending: <Clock className="h-5 w-5 text-amber-500" />,
@@ -56,6 +106,72 @@ const STATUS_STYLE = {
 export default function ResidentPortal() {
   const { logout, profile } = useAuthStore();
   const { resident, invoices } = useResidentPortalData();
+  const createMaintenanceRequest = useCreateMaintenanceRequest();
+
+  const [isPayModalOpen, setIsPayModalOpen] = useState(false);
+  const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
+  const [isEventsModalOpen, setIsEventsModalOpen] = useState(false);
+  const [maintenanceForm, setMaintenanceForm] = useState({
+    title: "",
+    details: "",
+    preferredSchedule: "",
+  });
+  const [maintenanceError, setMaintenanceError] = useState("");
+  const [maintenanceSuccess, setMaintenanceSuccess] = useState("");
+
+  const events = useQuery({
+    queryKey: ["portal-events", resident.data?.hoa_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("community_events")
+        .select("id, title, description, location, event_start, event_end, status")
+        .eq("hoa_id", resident.data.hoa_id)
+        .eq("status", "active")
+        .order("event_start", { ascending: true })
+        .limit(20);
+
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!resident.data?.hoa_id && isEventsModalOpen,
+  });
+
+  useResidentPortalRealtime(profile?.id, resident.data?.id);
+
+  if (resident.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="rounded-3xl border border-slate-200 bg-white px-6 py-5 text-sm font-medium text-slate-600 shadow-sm">
+          Loading resident portal...
+        </div>
+      </div>
+    );
+  }
+
+  if (resident.error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div className="w-full max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+            <AlertCircle className="h-7 w-7" />
+          </div>
+          <h1 className="mt-5 text-xl font-bold text-slate-900">Resident access not linked</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Your login exists, but it is not connected to a resident unit yet. Contact your HOA admin to finish the account setup.
+          </p>
+          <button
+            type="button"
+            onClick={logout}
+            className="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const r = resident.data;
   const invList = invoices.data ?? [];
 
@@ -67,6 +183,52 @@ export default function ResidentPortal() {
   const paidThisYear = invList
     .filter((i) => i.status === "paid" && i.period_year === new Date().getFullYear())
     .reduce((s, i) => s + (i.total_due ?? 0), 0);
+
+  const openInvoices = invList.filter((invoice) => ["pending", "overdue", "partial"].includes(invoice.status));
+  const payableInvoice = openInvoices.find((invoice) => !!invoice.payment_url) ?? openInvoices[0] ?? null;
+
+  const upcomingEvents = events.data ?? [];
+
+  const handlePayOnline = () => {
+    if (!payableInvoice?.payment_url) return;
+    window.open(payableInvoice.payment_url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleOpenMaintenance = () => {
+    setMaintenanceError("");
+    setMaintenanceSuccess("");
+    setIsMaintenanceModalOpen(true);
+  };
+
+  const handleMaintenanceSubmit = async (event) => {
+    event.preventDefault();
+    setMaintenanceError("");
+    setMaintenanceSuccess("");
+
+    const title = maintenanceForm.title.trim();
+    const details = maintenanceForm.details.trim();
+    const preferredSchedule = maintenanceForm.preferredSchedule.trim();
+
+    if (!title || !details) {
+      setMaintenanceError("Please provide both a request title and details.");
+      return;
+    }
+
+    try {
+      await createMaintenanceRequest.mutateAsync({
+        hoa_id: r.hoa_id,
+        resident_id: r.id,
+        title,
+        details,
+        preferred_schedule: preferredSchedule || null,
+      });
+
+      setMaintenanceSuccess("Maintenance request submitted. HOA admins can now review it.");
+      setMaintenanceForm({ title: "", details: "", preferredSchedule: "" });
+    } catch (submitError) {
+      setMaintenanceError(submitError.message ?? "Could not submit maintenance request.");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
@@ -84,7 +246,10 @@ export default function ResidentPortal() {
             </div>
           </div>
           
-          <button onClick={logout} className="flex items-center gap-2 hover:bg-slate-100 px-3 py-1.5 rounded-full transition-colors text-slate-500 hover:text-slate-900">
+          <button
+            onClick={logout}
+            className="flex items-center gap-2 rounded-full px-3 py-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          >
             <LogOut className="h-4 w-4" />
             <span className="text-sm font-semibold hidden md:inline">Sign out</span>
           </button>
@@ -148,16 +313,30 @@ export default function ResidentPortal() {
 
             {/* Quick Actions Bento */}
             <div className="xl:col-span-4 flex flex-col md:flex-row xl:flex-col gap-4">
-              <button disabled className="group flex-1 bg-gradient-to-br from-blue-600 to-blue-800 rounded-[2rem] p-7 text-white flex flex-col justify-between shadow-[0_12px_30px_rgba(37,99,235,0.3)] transition-all duration-300 relative overflow-hidden text-left disabled:opacity-90">
+              <button
+                type="button"
+                onClick={() => setIsPayModalOpen(true)}
+                className="group relative flex-1 overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-600 to-blue-800 p-7 text-left text-white shadow-[0_12px_30px_rgba(37,99,235,0.3)] transition-all duration-300 hover:shadow-[0_18px_36px_rgba(37,99,235,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 active:scale-[0.99]"
+              >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
                 <CreditCard className="h-8 w-8 mb-6 group-hover:scale-110 group-hover:rotate-6 transition-transform relative z-10" />
                 <div className="relative z-10">
                   <h3 className="text-xl font-bold mb-1">Pay Online</h3>
-                  <p className="text-blue-100 text-xs font-medium">Coming Soon in next update</p>
+                  <p className="text-blue-100 text-xs font-medium">
+                    {payableInvoice
+                      ? payableInvoice.payment_url
+                        ? "Open your secure payment link"
+                        : "View invoice payment instructions"
+                      : "Review your latest billing summary"}
+                  </p>
                 </div>
               </button>
               
-              <button className="group flex-1 bg-white hover:bg-slate-50 border border-slate-100 rounded-[2rem] p-7 flex flex-col justify-between shadow-sm hover:shadow-md transition-all duration-300 text-left">
+              <button
+                type="button"
+                onClick={handleOpenMaintenance}
+                className="group flex-1 rounded-[2rem] border border-slate-100 bg-white p-7 text-left shadow-sm transition-all duration-300 hover:bg-slate-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 active:scale-[0.99]"
+              >
                 <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mb-6 group-hover:-translate-y-1 transition-transform">
                   <Wrench className="h-6 w-6" />
                 </div>
@@ -271,14 +450,173 @@ export default function ResidentPortal() {
                   <p className="text-xs font-medium text-slate-500">Board meetings & gatherings</p>
                 </div>
               </div>
-              <button disabled className="w-full bg-slate-50 text-slate-400 py-3.5 rounded-xl font-bold text-sm border border-slate-100 transition-colors">
-                Coming Soon
-              </button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full rounded-xl font-bold"
+                onClick={() => setIsEventsModalOpen(true)}
+              >
+                View Upcoming Events
+              </Button>
             </div>
           </section>
 
         </div>
       </main>
+
+      <Modal open={isPayModalOpen} onClose={() => setIsPayModalOpen(false)} title="Pay Online" size="sm">
+        <div className="space-y-4">
+          {payableInvoice ? (
+            <>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Invoice</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">{payableInvoice.period_label}</p>
+                <p className="mt-0.5 text-xs text-slate-500">Due {formatDate(payableInvoice.due_date)}</p>
+                <p className="mt-2 text-xl font-extrabold text-blue-700">{formatPHP(payableInvoice.total_due)}</p>
+              </div>
+
+              {payableInvoice.payment_url ? (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                  A payment link is available for this invoice. Tap the button below to continue securely.
+                </div>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                  Online payment link is not yet configured for this invoice. Please contact your HOA admin for available payment options.
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+              You currently have no open invoices. Your account is up to date.
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => setIsPayModalOpen(false)}>
+              Close
+            </Button>
+            <Button
+              type="button"
+              className="flex-1"
+              onClick={handlePayOnline}
+              disabled={!payableInvoice?.payment_url}
+            >
+              <ExternalLink className="h-4 w-4" />
+              Open Link
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={isMaintenanceModalOpen}
+        onClose={() => setIsMaintenanceModalOpen(false)}
+        title="Request Maintenance"
+        size="md"
+      >
+        <form onSubmit={handleMaintenanceSubmit} className="space-y-4">
+          <FormField label="Request title">
+            <Input
+              value={maintenanceForm.title}
+              onChange={(event) => setMaintenanceForm({ ...maintenanceForm, title: event.target.value })}
+              placeholder="Example: Water leak in kitchen sink"
+              maxLength={120}
+              required
+            />
+          </FormField>
+
+          <FormField label="Details">
+            <Textarea
+              value={maintenanceForm.details}
+              onChange={(event) => setMaintenanceForm({ ...maintenanceForm, details: event.target.value })}
+              placeholder="Share the issue details, including urgency and exact location."
+              rows={5}
+              maxLength={1000}
+              required
+            />
+          </FormField>
+
+          <FormField label="Preferred schedule (optional)">
+            <Input
+              value={maintenanceForm.preferredSchedule}
+              onChange={(event) =>
+                setMaintenanceForm({ ...maintenanceForm, preferredSchedule: event.target.value })
+              }
+              placeholder="Example: Weekdays after 5:00 PM"
+              maxLength={160}
+            />
+          </FormField>
+
+          {maintenanceError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
+              {maintenanceError}
+            </div>
+          )}
+
+          {maintenanceSuccess && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+              {maintenanceSuccess}
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setIsMaintenanceModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={createMaintenanceRequest.isPending}>
+              {createMaintenanceRequest.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Wrench className="h-4 w-4" />
+              )}
+              {createMaintenanceRequest.isPending ? "Submitting..." : "Submit Request"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={isEventsModalOpen} onClose={() => setIsEventsModalOpen(false)} title="Community Events" size="md">
+        <div className="space-y-3">
+          {events.isLoading ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-600">
+              Loading upcoming events...
+            </div>
+          ) : events.error ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-4 text-sm text-red-700">
+              {events.error.message ?? "Could not load community events."}
+            </div>
+          ) : upcomingEvents.length === 0 ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-600">
+              No upcoming community events are posted yet.
+            </div>
+          ) : (
+            upcomingEvents.map((eventItem) => (
+              <div key={eventItem.id} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <p className="text-sm font-bold text-slate-900">{eventItem.title}</p>
+                <p className="mt-1 text-xs font-medium text-slate-500">
+                  {formatDateTime(eventItem.event_start)}
+                  {eventItem.event_end ? ` - ${formatDateTime(eventItem.event_end)}` : ""}
+                </p>
+                {eventItem.location && (
+                  <p className="mt-1 text-xs font-medium text-blue-700">Location: {eventItem.location}</p>
+                )}
+                {eventItem.description && (
+                  <p className="mt-2 text-sm text-slate-600">{eventItem.description}</p>
+                )}
+              </div>
+            ))
+          )}
+
+          <Button type="button" variant="outline" className="mt-2 w-full" onClick={() => setIsEventsModalOpen(false)}>
+            Close
+          </Button>
+        </div>
+      </Modal>
 
     </div>
   );
