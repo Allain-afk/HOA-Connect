@@ -138,6 +138,7 @@ Use [`supabase/004_reset_preserve_admin.sql`](./supabase/004_reset_preserve_admi
 - `residents.phone` is already stored per resident.
 - `useSendNotification()` is still a stub and can be replaced with Semaphore or Twilio later.
 
-### Multi-tenancy
-- `hoa_id` already exists on all main tables.
-- RLS policies are already scoped by `hoa_id`.
+### Multi-tenancy (Phase 2)
+- `hoa_id` already on all tables
+- RLS policies already scoped to `hoa_id`
+- Just need HOA registration flow + tenant routing
