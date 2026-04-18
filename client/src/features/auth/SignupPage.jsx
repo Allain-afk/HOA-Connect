@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Building2, Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Button } from "../../components/ui/Button";
@@ -7,12 +7,12 @@ import { Input, Label, FormField } from "../../components/ui/Form";
 
 function FloatingBg() {
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-      <div className="blob blob-1" style={{ width: 280, height: 280, top: -40, left: -80 }} />
-      <div className="blob blob-3" style={{ width: 220, height: 220, bottom: 80, right: -50 }} />
-      <div className="blob blob-2" style={{ width: 160, height: 160, top: "55%", left: "55%" }} />
-      <div className="absolute top-1/3 left-8 w-28 h-28 rounded-full border-2 border-white/10 animate-float-slow" />
-      <div className="absolute bottom-32 right-12 w-16 h-16 rounded-full border border-white/8 animate-float" style={{animationDelay:"2s"}} />
+    <div className="auth-particles-layer auth-particles-signup absolute inset-0" aria-hidden>
+      <div className="blob blob-1" style={{ width: 280, height: 280, top: -82, left: -122 }} />
+      <div className="blob blob-3" style={{ width: 220, height: 220, top: 40, right: -72 }} />
+      <div className="blob blob-2" style={{ width: 160, height: 160, bottom: 42, left: 20 }} />
+      <div className="absolute top-12 left-10 w-28 h-28 rounded-full border-2 border-white/10 animate-float-slow" />
+      <div className="absolute bottom-16 right-10 w-16 h-16 rounded-full border border-white/8 animate-float" style={{ animationDelay: "2s" }} />
       <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="dots2" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -33,7 +33,6 @@ const BENEFITS = [
 ];
 
 export default function SignupPage() {
-  const navigate = useNavigate();
   const [form, setForm] = useState({ fullName: "", email: "", password: "", confirmPassword: "" });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -192,17 +191,17 @@ export default function SignupPage() {
       </div>
 
       {/* ── Right panel – brand + floating bg ── */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden items-center justify-center p-12"
+      <div className="hidden lg:flex flex-1 relative isolate overflow-hidden items-center justify-center p-12"
            style={{ background: "linear-gradient(160deg, #1e3a8a 0%, #1d4ed8 40%, #3b82f6 100%)" }}>
         <FloatingBg />
         
         {/* Testimonial / Features */}
-        <div className="relative z-10 max-w-lg">
+        <div className="relative z-20 max-w-lg">
           <div className="text-blue-300/30 text-[120px] font-serif leading-none absolute -top-12 -left-10 select-none">"</div>
-          <h2 className="text-2xl lg:text-[28px] font-medium text-white mb-8 relative z-10 leading-[1.3] tracking-tight">
+          <h2 className="text-2xl lg:text-[28px] font-medium text-white mb-8 relative z-20 leading-[1.3] tracking-tight">
             Smarter HOA management starts here. Everything you need to automate finances and keep residents happy.
           </h2>
-          <ul className="space-y-4 relative z-10 pl-2">
+          <ul className="space-y-4 relative z-20 pl-2">
             {BENEFITS.map((b) => (
               <li key={b} className="flex items-center gap-3.5 text-blue-50 text-[15px]">
                 <div className="h-6 w-6 rounded-full bg-white/20 flex items-center justify-center shrink-0 border border-white/20 shadow-sm backdrop-blur-sm">
