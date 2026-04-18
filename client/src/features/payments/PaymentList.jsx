@@ -1,37 +1,57 @@
 import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { AppShell } from "../../components/layout/AppShell";
-import { Button } from "../../components/ui/Button";
 import { Card, CardContent } from "../../components/ui/Card";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, EmptyState, Skeleton } from "../../components/ui/Table";
-import { Badge } from "../../components/ui/Badge";
-import { usePayments } from "./usePayments";
-import { formatPHP, formatDate, PAYMENT_METHOD_LABELS } from "../../lib/formatters";
+import { Button } from "../../components/ui/Button";
+import {
+  EmptyState,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/Table";
+import { PAYMENT_METHOD_LABELS, formatDate, formatPHP } from "../../lib/formatters";
 import { RecordPaymentModal } from "./RecordPaymentModal";
+import { usePayments } from "./usePayments";
 
 export default function PaymentList() {
   const { data: payments, isLoading, refetch } = usePayments();
   const [showRecord, setShowRecord] = useState(false);
 
-  return (
-    <AppShell title="Payments">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => setShowRecord(true)}>
-            <Plus className="h-4 w-4" />
-            Record Payment
-          </Button>
-        </div>
+  const headerActions = (
+    <>
+      <Button variant="outline" size="sm" onClick={() => refetch()}>
+        <RefreshCw className="h-4 w-4" />
+        Refresh
+      </Button>
+      <Button size="sm" onClick={() => setShowRecord(true)}>
+        <Plus className="h-4 w-4" />
+        Record Payment
+      </Button>
+    </>
+  );
 
-        <Card>
+  return (
+    <AppShell
+      title="Payments"
+      subtitle="Review posted collections, audit references, and add new payment entries without leaving the ledger."
+      actions={headerActions}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          {payments ? `${payments.length} payment records loaded` : ""}
+        </p>
+
+        <Card className="overflow-hidden border-slate-200/80 shadow-sm">
           <CardContent className="p-0">
             {isLoading ? (
-              <div className="p-5 space-y-3">
-                {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+              <div className="space-y-3 p-5">
+                {[...Array(6)].map((_, index) => (
+                  <Skeleton key={index} className="h-10 w-full" />
+                ))}
               </div>
             ) : (
               <Table>
@@ -58,20 +78,20 @@ export default function PaymentList() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    (payments ?? []).map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-mono font-medium">{p.residents?.unit_number}</TableCell>
-                        <TableCell>{p.residents?.owner_name}</TableCell>
-                        <TableCell className="text-muted-foreground">{p.invoices?.period_label}</TableCell>
-                        <TableCell className="font-semibold text-emerald-600">{formatPHP(p.amount_paid)}</TableCell>
+                    (payments ?? []).map((payment) => (
+                      <TableRow key={payment.id}>
+                        <TableCell className="font-mono font-medium">{payment.residents?.unit_number}</TableCell>
+                        <TableCell>{payment.residents?.owner_name}</TableCell>
+                        <TableCell className="text-muted-foreground">{payment.invoices?.period_label}</TableCell>
+                        <TableCell className="font-semibold text-emerald-600">{formatPHP(payment.amount_paid)}</TableCell>
                         <TableCell>
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-                            {PAYMENT_METHOD_LABELS[p.payment_method] ?? p.payment_method}
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                            {PAYMENT_METHOD_LABELS[payment.payment_method] ?? payment.payment_method}
                           </span>
                         </TableCell>
-                        <TableCell className="text-xs font-mono text-muted-foreground">{p.reference_no ?? "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">{formatDate(p.paid_at)}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{p.recorded_by}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">{payment.reference_no ?? "-"}</TableCell>
+                        <TableCell className="text-muted-foreground">{formatDate(payment.paid_at)}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{payment.recorded_by}</TableCell>
                       </TableRow>
                     ))
                   )}
@@ -82,7 +102,11 @@ export default function PaymentList() {
         </Card>
       </div>
 
-      <RecordPaymentModal open={showRecord} onClose={() => setShowRecord(false)} />
+      <RecordPaymentModal
+        key={showRecord ? "payments-record-open" : "payments-record-closed"}
+        open={showRecord}
+        onClose={() => setShowRecord(false)}
+      />
     </AppShell>
   );
 }

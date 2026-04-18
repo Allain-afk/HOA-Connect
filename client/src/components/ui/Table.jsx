@@ -8,12 +8,20 @@ export function Table({ className, children }) {
   );
 }
 
-export function TableHeader({ children }) {
-  return <thead className="[&_tr]:border-b">{children}</thead>;
+export function TableHeader({ className, children, ...props }) {
+  return (
+    <thead className={cn("[&_tr]:border-b", className)} {...props}>
+      {children}
+    </thead>
+  );
 }
 
-export function TableBody({ children }) {
-  return <tbody className="[&_tr:last-child]:border-0">{children}</tbody>;
+export function TableBody({ className, children, ...props }) {
+  return (
+    <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props}>
+      {children}
+    </tbody>
+  );
 }
 
 export function TableRow({ className, children, ...props }) {

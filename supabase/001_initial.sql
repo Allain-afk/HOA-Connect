@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS residents (
   owner_name      TEXT NOT NULL,
   email           TEXT,
   phone           TEXT,
+  requires_password_change BOOLEAN NOT NULL DEFAULT FALSE,
+  password_changed_at TIMESTAMPTZ,
+  default_due_day SMALLINT NOT NULL DEFAULT 1 CHECK (default_due_day BETWEEN 1 AND 28),
   monthly_dues    NUMERIC(10,2) NOT NULL DEFAULT 500.00,
   status          TEXT CHECK(status IN ('active', 'inactive')) DEFAULT 'active',
   created_at      TIMESTAMPTZ DEFAULT NOW(),
@@ -78,11 +81,26 @@ CREATE TABLE IF NOT EXISTS payments (
   invoice_id      UUID NOT NULL REFERENCES invoices(id),
   resident_id     UUID NOT NULL REFERENCES residents(id),
   amount_paid     NUMERIC(10,2) NOT NULL,
-  payment_method  TEXT CHECK(payment_method IN ('cash','gcash','bank_transfer','paymongo','xendit','other')),
+  payment_method  TEXT CHECK(payment_method IN ('cash','gcash','maya','bpi','bank_transfer','paymongo','xendit','other')),
   reference_no    TEXT,
   paid_at         TIMESTAMPTZ DEFAULT NOW(),
   recorded_by     TEXT DEFAULT 'admin',
   notes           TEXT
+);
+
+-- Resident Notifications
+CREATE TABLE IF NOT EXISTS notifications (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  hoa_id          UUID NOT NULL REFERENCES hoa(id),
+  resident_id     UUID NOT NULL REFERENCES residents(id),
+  invoice_id      UUID REFERENCES invoices(id),
+  type            TEXT NOT NULL CHECK(type IN ('balance_due', 'payment_posted', 'general')),
+  title           TEXT NOT NULL,
+  message         TEXT NOT NULL,
+  amount_due      NUMERIC(10,2),
+  due_date        DATE,
+  read_at         TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Audit Log
@@ -105,6 +123,20 @@ CREATE INDEX IF NOT EXISTS idx_invoices_hoa      ON invoices(hoa_id);
 CREATE INDEX IF NOT EXISTS idx_payments_invoice  ON payments(invoice_id);
 CREATE INDEX IF NOT EXISTS idx_payments_resident ON payments(resident_id);
 CREATE INDEX IF NOT EXISTS idx_audit_entity      ON audit_log(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_resident_created ON notifications(resident_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_hoa_created      ON notifications(hoa_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_unread           ON notifications(resident_id, read_at);
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE notifications;
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
 
 -- ============================================================
 -- AUTO-RECONCILIATION TRIGGER
@@ -153,6 +185,62 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION validate_invoice_payment_before_insert()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_total_due NUMERIC(10,2);
+  v_invoice_hoa_id UUID;
+  v_invoice_resident_id UUID;
+  v_paid_so_far NUMERIC(10,2);
+  v_remaining NUMERIC(10,2);
+BEGIN
+  IF NEW.amount_paid IS NULL OR NEW.amount_paid <= 0 THEN
+    RAISE EXCEPTION 'Payment amount must be greater than zero.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  SELECT total_due, hoa_id, resident_id
+  INTO v_total_due, v_invoice_hoa_id, v_invoice_resident_id
+  FROM invoices
+  WHERE id = NEW.invoice_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invoice % does not exist.', NEW.invoice_id
+      USING ERRCODE = '23503';
+  END IF;
+
+  IF NEW.hoa_id IS DISTINCT FROM v_invoice_hoa_id THEN
+    RAISE EXCEPTION 'Payment HOA does not match invoice HOA.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.resident_id IS DISTINCT FROM v_invoice_resident_id THEN
+    RAISE EXCEPTION 'Payment resident does not match invoice resident.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  SELECT COALESCE(SUM(amount_paid), 0)
+  INTO v_paid_so_far
+  FROM payments
+  WHERE invoice_id = NEW.invoice_id;
+
+  v_remaining := GREATEST(v_total_due - v_paid_so_far, 0);
+
+  IF NEW.amount_paid > v_remaining THEN
+    RAISE EXCEPTION 'Payment amount % exceeds remaining due %.', NEW.amount_paid, v_remaining
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS before_payment_insert_validate ON payments;
+CREATE TRIGGER before_payment_insert_validate
+  BEFORE INSERT ON payments
+  FOR EACH ROW EXECUTE FUNCTION validate_invoice_payment_before_insert();
 
 DROP TRIGGER IF EXISTS after_payment_insert ON payments;
 CREATE TRIGGER after_payment_insert
@@ -205,6 +293,7 @@ ALTER TABLE residents  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoices   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payments   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
 -- Admins: full access to their HOA's data
 CREATE POLICY "admin_residents" ON residents
@@ -214,6 +303,9 @@ CREATE POLICY "admin_invoices" ON invoices
   FOR ALL USING (hoa_id = (SELECT hoa_id FROM profiles WHERE id = auth.uid() AND role = 'admin'));
 
 CREATE POLICY "admin_payments" ON payments
+  FOR ALL USING (hoa_id = (SELECT hoa_id FROM profiles WHERE id = auth.uid() AND role = 'admin'));
+
+CREATE POLICY "admin_notifications" ON notifications
   FOR ALL USING (hoa_id = (SELECT hoa_id FROM profiles WHERE id = auth.uid() AND role = 'admin'));
 
 CREATE POLICY "admin_audit" ON audit_log
@@ -227,6 +319,19 @@ CREATE POLICY "resident_own_invoices" ON invoices
 
 CREATE POLICY "resident_own_payments" ON payments
   FOR SELECT USING (
+    resident_id = (SELECT id FROM residents WHERE user_id = auth.uid() LIMIT 1)
+  );
+
+CREATE POLICY "resident_own_notifications" ON notifications
+  FOR SELECT USING (
+    resident_id = (SELECT id FROM residents WHERE user_id = auth.uid() LIMIT 1)
+  );
+
+CREATE POLICY "resident_mark_notifications_read" ON notifications
+  FOR UPDATE USING (
+    resident_id = (SELECT id FROM residents WHERE user_id = auth.uid() LIMIT 1)
+  )
+  WITH CHECK (
     resident_id = (SELECT id FROM residents WHERE user_id = auth.uid() LIMIT 1)
   );
 

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../../lib/supabase";
+import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
 export function useResidents() {
@@ -32,7 +32,10 @@ export function useCreateResident() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["residents"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["residents"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
   });
 }
 
@@ -49,7 +52,10 @@ export function useUpdateResident() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["residents"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["residents"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
   });
 }
 
@@ -63,6 +69,46 @@ export function useDeactivateResident() {
         .eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["residents"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["residents"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+export function useActiveResidents() {
+  const { profile } = useAuthStore();
+
+  return useQuery({
+    queryKey: ["residents", "active", profile?.hoa_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("residents")
+        .select("id, unit_number, owner_name, email, status, user_id, default_due_day")
+        .eq("hoa_id", profile.hoa_id)
+        .eq("status", "active")
+        .order("unit_number");
+
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!profile?.hoa_id,
+  });
+}
+
+export function useProvisionResidentAccess() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ residentId, email, fullName }) =>
+      invokeSupabaseFunction("admin-provision-resident-access", {
+        resident_id: residentId,
+        email,
+        full_name: fullName,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["residents"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
   });
 }

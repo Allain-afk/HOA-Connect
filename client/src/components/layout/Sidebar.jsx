@@ -1,17 +1,11 @@
+import { createElement } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, FileText, Users, CreditCard,
   Building2, LogOut, ChevronRight,
 } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { cn } from "../../lib/utils";
-
-const NAV = [
-  { label: "Dashboard",  icon: LayoutDashboard, to: "/admin" },
-  { label: "Invoices",   icon: FileText,         to: "/admin/invoices" },
-  { label: "Residents",  icon: Users,            to: "/admin/residents" },
-  { label: "Payments",   icon: CreditCard,       to: "/admin/payments" },
-];
+import { ADMIN_NAV_ITEMS, isAdminNavActive } from "./adminNavigation";
 
 export function Sidebar() {
   const { pathname } = useLocation();
@@ -35,8 +29,8 @@ export function Sidebar() {
       {/* Nav links */}
       <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
         <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-blue-300/50 px-4 mb-4">Operations</p>
-        {NAV.map(({ label, icon: Icon, to }) => {
-          const active = pathname === to;
+        {ADMIN_NAV_ITEMS.map(({ label, icon, to }) => {
+          const active = isAdminNavActive(pathname, to);
           return (
             <Link key={to} to={to}
               className={cn(
@@ -45,7 +39,12 @@ export function Sidebar() {
                   ? "bg-white text-blue-800 shadow-md shadow-white/10 scale-[1.02]"
                   : "text-blue-100 hover:bg-white/10 hover:text-white"
               )}>
-              <Icon className={cn("h-5 w-5 shrink-0 transition-transform group-hover:scale-110", active ? "text-blue-600" : "text-blue-300 group-hover:text-white")} />
+              {createElement(icon, {
+                className: cn(
+                  "h-5 w-5 shrink-0 transition-transform group-hover:scale-110",
+                  active ? "text-blue-600" : "text-blue-300 group-hover:text-white"
+                ),
+              })}
               <span className="flex-1 tracking-wide">{label}</span>
               {active && <ChevronRight className="h-4 w-4 text-blue-300" />}
             </Link>
