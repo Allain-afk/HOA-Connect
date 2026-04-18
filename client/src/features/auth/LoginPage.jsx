@@ -9,15 +9,15 @@ import { Input, Label, FormField } from "../../components/ui/Form";
 /** Abstract floating blobs for the right panel */
 function FloatingBg() {
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-      <div className="blob blob-1" />
-      <div className="blob blob-2" />
-      <div className="blob blob-3" />
-      <div className="blob blob-4" />
+    <div className="auth-particles-layer auth-particles-login absolute inset-0" aria-hidden>
+      <div className="blob blob-1" style={{ top: -130, left: -140 }} />
+      <div className="blob blob-2" style={{ bottom: -28, left: -52 }} />
+      <div className="blob blob-3" style={{ top: -84, right: -72 }} />
+      <div className="blob blob-4" style={{ top: "auto", left: "auto", right: "9%", bottom: "8%" }} />
       {/* Geometric rings */}
-      <div className="absolute top-1/4 right-8 w-32 h-32 rounded-full border-2 border-white/10 animate-float-slow" />
-      <div className="absolute bottom-24 left-1/4 w-20 h-20 rounded-full border border-white/8 animate-float" style={{animationDelay:"1.5s"}} />
-      <div className="absolute top-1/2 right-1/3 w-12 h-12 rounded-full border border-white/12 animate-float-reverse" style={{animationDelay:"3s"}} />
+      <div className="absolute top-14 right-8 w-32 h-32 rounded-full border-2 border-white/10 animate-float-slow" />
+      <div className="absolute bottom-14 left-8 w-20 h-20 rounded-full border border-white/8 animate-float" style={{ animationDelay: "1.5s" }} />
+      <div className="absolute bottom-20 right-14 w-12 h-12 rounded-full border border-white/12 animate-float-reverse" style={{ animationDelay: "3s" }} />
       {/* Grid dots */}
       <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -168,17 +168,17 @@ export default function LoginPage() {
       </div>
 
       {/* ── Right panel – brand + floating bg ── */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden items-center justify-center p-12"
+      <div className="hidden lg:flex flex-1 relative isolate overflow-hidden items-center justify-center p-12"
            style={{ background: "linear-gradient(160deg, #1e3a8a 0%, #1d4ed8 40%, #3b82f6 100%)" }}>
         <FloatingBg />
         
         {/* Testimonial */}
-        <div className="relative z-10 max-w-lg">
+        <div className="relative z-20 max-w-lg">
           <div className="text-blue-300/30 text-[120px] font-serif leading-none absolute -top-12 -left-10 select-none">"</div>
-          <h2 className="text-2xl lg:text-[28px] font-medium text-white mb-10 relative z-10 leading-[1.3] tracking-tight">
+          <h2 className="text-2xl lg:text-[28px] font-medium text-white mb-10 relative z-20 leading-[1.3] tracking-tight">
             Tried HOA-Connect for the first time yesterday. Amazing tool! We were able to get our resident database up in no time and generating invoices is super easy! 👏 Can't wait for online payments to arrive!
           </h2>
-          <div className="flex items-center gap-3 relative z-10">
+          <div className="flex items-center gap-3 relative z-20">
             <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-sm font-bold text-primary-700 shadow-lg">M</div>
             <div>
               <p className="text-sm font-semibold text-white">Maria Santos</p>

@@ -100,6 +100,57 @@
   .kpi-amber   { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); }
   .kpi-red     { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); }
 
+  /* ── Auth particle safe-zone ─────────── */
+  .auth-particles-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+    --safe-zone-x: 56%;
+    --safe-zone-y: 52%;
+    --safe-zone-w: 58%;
+    --safe-zone-h: 44%;
+    -webkit-mask-image: radial-gradient(
+      ellipse var(--safe-zone-w) var(--safe-zone-h) at var(--safe-zone-x) var(--safe-zone-y),
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 34%,
+      rgba(0, 0, 0, 0.55) 60%,
+      rgba(0, 0, 0, 1) 78%
+    );
+    mask-image: radial-gradient(
+      ellipse var(--safe-zone-w) var(--safe-zone-h) at var(--safe-zone-x) var(--safe-zone-y),
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 34%,
+      rgba(0, 0, 0, 0.55) 60%,
+      rgba(0, 0, 0, 1) 78%
+    );
+  }
+  .auth-particles-layer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse calc(var(--safe-zone-w) + 10%) calc(var(--safe-zone-h) + 8%) at var(--safe-zone-x) var(--safe-zone-y),
+      rgba(30, 58, 138, 0.28) 0%,
+      rgba(30, 58, 138, 0.2) 36%,
+      rgba(30, 58, 138, 0) 72%
+    );
+  }
+  .auth-particles-login {
+    --safe-zone-x: 58%;
+    --safe-zone-y: 54%;
+    --safe-zone-w: 56%;
+    --safe-zone-h: 43%;
+  }
+  .auth-particles-signup {
+    --safe-zone-x: 56%;
+    --safe-zone-y: 51%;
+    --safe-zone-w: 58%;
+    --safe-zone-h: 47%;
+  }
+
   /* ── Auth floating background blob ───── */
   .blob {
     border-radius: 50%;
@@ -141,6 +192,17 @@
     opacity: 0.07;
     background: #ffffff;
     animation: pulse 4s ease-in-out infinite;
+  }
+
+  @supports not ((-webkit-mask-image: radial-gradient(circle, #000 40%, transparent 70%)) or (mask-image: radial-gradient(circle, #000 40%, transparent 70%))) {
+    .auth-particles-layer::after {
+      background: radial-gradient(
+        ellipse calc(var(--safe-zone-w) + 8%) calc(var(--safe-zone-h) + 6%) at var(--safe-zone-x) var(--safe-zone-y),
+        rgba(30, 58, 138, 0.34) 0%,
+        rgba(30, 58, 138, 0.22) 42%,
+        rgba(30, 58, 138, 0) 78%
+      );
+    }
   }
 }
 
