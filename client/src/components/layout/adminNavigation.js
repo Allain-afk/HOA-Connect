@@ -1,8 +1,12 @@
 import {
+  ClipboardList,
   CreditCard,
   FileText,
   LayoutDashboard,
   Search,
+  ShieldCheck,
+  TicketCheck,
+  UserCog,
   Users,
 } from "lucide-react";
 
@@ -34,6 +38,27 @@ export const ADMIN_NAV_ITEMS = [
     description: "Track posted collections and payment history",
     icon: CreditCard,
     to: "/admin/payments",
+  },
+  {
+    label: "Visitor Passes",
+    shortLabel: "Passes",
+    description: "Generate and manage time-bounded QR access passes",
+    icon: TicketCheck,
+    to: "/admin/visitor-passes",
+  },
+  {
+    label: "Visitor Logs",
+    shortLabel: "Audit",
+    description: "Tamper-proof audit trail of every gate entry",
+    icon: ClipboardList,
+    to: "/admin/visitor-logs",
+  },
+  {
+    label: "Guards",
+    shortLabel: "Guards",
+    description: "Provision and manage Guardhouse logins",
+    icon: UserCog,
+    to: "/admin/guards",
   },
 ];
 

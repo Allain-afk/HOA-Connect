@@ -8,6 +8,11 @@ import PaymentList from "../features/payments/PaymentList";
 import ResidentFirstLoginPasswordPage from "../features/resident-portal/ResidentFirstLoginPasswordPage";
 import ResidentPortal from "../features/resident-portal/ResidentPortal";
 import MockPaymentScreen from "../features/mock-pay/MockPaymentScreen";
+import VisitorEntryForm from "../features/visitor/VisitorEntryForm";
+import VisitorPassesList from "../features/guardhouse/VisitorPassesList";
+import AdminVisitorLogs from "../features/guardhouse/AdminVisitorLogs";
+import GuardManagementList from "../features/guardhouse/GuardManagementList";
+import GuardKioskView from "../features/guardhouse/GuardKioskView";
 
 const router = createBrowserRouter([
   { path: "/",       element: <Navigate to="/login" replace /> },
@@ -16,6 +21,9 @@ const router = createBrowserRouter([
 
   // Public mock payment portal (QR target — no auth required)
   { path: "/pay/:token", element: <MockPaymentScreen /> },
+
+  // Public visitor check-in (QR target at the gate — no auth required)
+  { path: "/visit/:token", element: <VisitorEntryForm /> },
 
   // Admin routes
   {
@@ -33,6 +41,24 @@ const router = createBrowserRouter([
   {
     path: "/admin/payments",
     element: <ProtectedRoute requiredRole="admin"><PaymentList /></ProtectedRoute>,
+  },
+  {
+    path: "/admin/visitor-passes",
+    element: <ProtectedRoute requiredRole="admin"><VisitorPassesList /></ProtectedRoute>,
+  },
+  {
+    path: "/admin/visitor-logs",
+    element: <ProtectedRoute requiredRole="admin"><AdminVisitorLogs /></ProtectedRoute>,
+  },
+  {
+    path: "/admin/guards",
+    element: <ProtectedRoute requiredRole="admin"><GuardManagementList /></ProtectedRoute>,
+  },
+
+  // Guardhouse kiosk — guard-only, separate from admin shell
+  {
+    path: "/guardhouse",
+    element: <ProtectedRoute requiredRole="guard"><GuardKioskView /></ProtectedRoute>,
   },
 
   // Resident portal

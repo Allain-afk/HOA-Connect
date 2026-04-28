@@ -58,6 +58,7 @@ export default function LoginPage() {
       });
 
       if (profile?.role === "admin") navigate("/admin");
+      else if (profile?.role === "guard") navigate("/guardhouse");
       else {
         const residentAccess = await fetchResidentAccess(data.user.id);
         if (residentAccess?.requires_password_change) {

@@ -17,6 +17,7 @@ export function ProtectedRoute({ children, requiredRole, allowPasswordSetup = fa
 
   if (requiredRole && profile?.role !== requiredRole) {
     if (profile?.role === "admin") return <Navigate to="/admin" replace />;
+    if (profile?.role === "guard") return <Navigate to="/guardhouse" replace />;
     return <Navigate to="/portal" replace />;
   }
 
