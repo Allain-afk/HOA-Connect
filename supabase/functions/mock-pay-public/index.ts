@@ -7,18 +7,33 @@
 //   * service role is used server-side; never exposed to the browser
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// Production + local dev origins. Anything else gets a same-origin response
+// (no Access-Control-Allow-Origin header) so the browser blocks the request.
+const ALLOWED_ORIGINS = new Set([
+  "https://hoa.allainafk.dev",
+  "http://localhost:5173",
+  "http://localhost:4173",
+]);
+
+function corsHeadersFor(request: Request) {
+  const origin = request.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
 
 const ALLOWED_METHODS = new Set(["gcash", "maya", "bpi"]);
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function jsonResponse(request: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeadersFor(request), "Content-Type": "application/json" },
   });
 }
 
@@ -29,35 +44,35 @@ function buildReference(method: string, invoiceId: string) {
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeadersFor(request) });
   }
   if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
+    return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
-    return jsonResponse({ ok: false, error: "Function secrets are not configured." }, 500);
+    return jsonResponse(request, { ok: false, error: "Function secrets are not configured." }, 500);
   }
 
   let body: { token?: string; action?: string; method?: string };
   try {
     body = await request.json();
   } catch {
-    return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
+    return jsonResponse(request, { ok: false, error: "Invalid JSON body." }, 400);
   }
 
   const token = body.token?.trim();
   const action = body.action?.trim();
   const method = (body.method ?? "gcash").trim().toLowerCase();
 
-  if (!token) return jsonResponse({ ok: false, error: "Missing payment token." }, 400);
+  if (!token) return jsonResponse(request, { ok: false, error: "Missing payment token." }, 400);
   if (!action || !["lookup", "pay"].includes(action)) {
-    return jsonResponse({ ok: false, error: "action must be 'lookup' or 'pay'." }, 400);
+    return jsonResponse(request, { ok: false, error: "action must be 'lookup' or 'pay'." }, 400);
   }
   if (action === "pay" && !ALLOWED_METHODS.has(method)) {
-    return jsonResponse({ ok: false, error: "method must be one of: gcash, maya, bpi." }, 400);
+    return jsonResponse(request, { ok: false, error: "method must be one of: gcash, maya, bpi." }, 400);
   }
 
   const sb = createClient(supabaseUrl, serviceRoleKey, {
@@ -73,10 +88,10 @@ Deno.serve(async (request) => {
     .maybeSingle();
 
   if (invoiceError) {
-    return jsonResponse({ ok: false, error: "Could not look up invoice." }, 500);
+    return jsonResponse(request, { ok: false, error: "Could not look up invoice." }, 500);
   }
   if (!invoice) {
-    return jsonResponse({ ok: false, error: "Invalid or expired payment link." }, 404);
+    return jsonResponse(request, { ok: false, error: "Invalid or expired payment link." }, 404);
   }
 
   const { data: paymentRows, error: paymentsError } = await sb
@@ -85,7 +100,7 @@ Deno.serve(async (request) => {
     .eq("invoice_id", invoice.id);
 
   if (paymentsError) {
-    return jsonResponse({ ok: false, error: "Could not compute balance." }, 500);
+    return jsonResponse(request, { ok: false, error: "Could not compute balance." }, 500);
   }
 
   const paidAmount = (paymentRows ?? []).reduce(
@@ -96,7 +111,7 @@ Deno.serve(async (request) => {
   const remaining = Math.max(totalDue - paidAmount, 0);
 
   if (action === "lookup") {
-    return jsonResponse({
+    return jsonResponse(request, {
       ok: true,
       invoice_id: invoice.id,
       period_label: invoice.period_label,
@@ -114,10 +129,10 @@ Deno.serve(async (request) => {
 
   // action === "pay"
   if (invoice.status === "void") {
-    return jsonResponse({ ok: false, error: "This invoice has been voided." }, 409);
+    return jsonResponse(request, { ok: false, error: "This invoice has been voided." }, 409);
   }
   if (invoice.status === "paid" || remaining <= 0) {
-    return jsonResponse({
+    return jsonResponse(request, {
       ok: true,
       already_paid: true,
       invoice_id: invoice.id,
@@ -144,6 +159,7 @@ Deno.serve(async (request) => {
 
   if (insertError || !inserted) {
     return jsonResponse(
+      request,
       { ok: false, error: insertError?.message ?? "Could not record payment." },
       500
     );
@@ -154,7 +170,7 @@ Deno.serve(async (request) => {
     .update({ payment_token_used_at: new Date().toISOString() })
     .eq("id", invoice.id);
 
-  return jsonResponse({
+  return jsonResponse(request, {
     ok: true,
     invoice_id: invoice.id,
     payment_id: inserted.id,
