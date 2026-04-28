@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
-  ShieldCheck,
-  LogOut,
   CheckCircle2,
   AlertTriangle,
   Clock,
-  TicketCheck,
+  ShieldCheck,
   Loader2,
+  ArrowRight,
 } from "lucide-react";
+import { GuardShell } from "../../components/layout/GuardShell";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../components/ui/Card";
+import { Badge } from "../../components/ui/Badge";
 import { supabase } from "../../lib/supabase";
 import { queryClient } from "../../lib/queryClient";
 import { useAuthStore } from "../../store/authStore";
 import { useVisitorLogs } from "./useVisitorLogs";
+import { GateQrCard } from "./GateQrCard";
 
 const PURPOSE_LABEL = {
   delivery: "Delivery",
@@ -24,47 +27,7 @@ const PURPOSE_LABEL = {
 
 function formatTime(iso) {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
-function formatDate(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
-}
-
-function StatusPill({ status }) {
-  const map = {
-    valid:     { label: "ALLOWED",  classes: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
-    expired:   { label: "EXPIRED",  classes: "bg-rose-500/15 text-rose-300 border-rose-500/40" },
-    revoked:   { label: "REVOKED",  classes: "bg-rose-500/15 text-rose-300 border-rose-500/40" },
-    exhausted: { label: "USED UP",  classes: "bg-amber-500/15 text-amber-300 border-amber-500/40" },
-  };
-  const meta = map[status] ?? map.valid;
-  return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${meta.classes}`}>
-      {status === "valid" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
-      {meta.label}
-    </span>
-  );
-}
-
-function useActivePasses(hoaId) {
-  return useQuery({
-    queryKey: ["guard-active-passes", hoaId],
-    queryFn: async () => {
-      const nowIso = new Date().toISOString();
-      const { data, error } = await supabase
-        .from("visitor_passes")
-        .select("id, label, unit_number, valid_from, valid_until")
-        .lte("valid_from", nowIso)
-        .gte("valid_until", nowIso)
-        .order("valid_until", { ascending: true });
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: !!hoaId,
-    refetchInterval: 30_000,   // catch passes that expire passively
-  });
+  return new Date(iso).toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" });
 }
 
 function useGuardRealtime(hoaId) {
@@ -76,11 +39,6 @@ function useGuardRealtime(hoaId) {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "visitor_logs", filter: `hoa_id=eq.${hoaId}` },
         () => queryClient.invalidateQueries({ queryKey: ["visitor-logs"] })
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "visitor_passes", filter: `hoa_id=eq.${hoaId}` },
-        () => queryClient.invalidateQueries({ queryKey: ["guard-active-passes"] })
       )
       .subscribe();
     return () => {
@@ -99,16 +57,14 @@ function useClock() {
 }
 
 export default function GuardKioskView() {
-  const { profile, logout } = useAuthStore();
+  const { profile } = useAuthStore();
   useGuardRealtime(profile?.hoa_id);
   const { data: logs = [], isLoading: logsLoading } = useVisitorLogs({ limit: 30 });
-  const { data: activePasses = [], isLoading: passesLoading } = useActivePasses(profile?.hoa_id);
   const now = useClock();
 
   // Highlight newly-arrived logs for ~2.5s.
   const seenIdsRef = useRef(null);
   const [flashId, setFlashId] = useState(null);
-
   useEffect(() => {
     if (!logs.length) return;
     if (seenIdsRef.current === null) {
@@ -134,173 +90,141 @@ export default function GuardKioskView() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Header */}
-      <header className="px-6 py-4 border-b border-white/10 bg-slate-900/80 backdrop-blur flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
-            <ShieldCheck className="h-5 w-5 text-emerald-300" />
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-emerald-300/80">Guardhouse · Live</p>
-            <h1 className="text-lg font-semibold">Visitor Monitor</h1>
-          </div>
+    <GuardShell
+      title="Visitor Monitor"
+      subtitle="Live entries from the front gate"
+      actions={
+        <div className="text-right">
+          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900">
+            {now.toLocaleTimeString("en-PH", { hour12: false })}
+          </p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+            {now.toLocaleDateString("en-PH", { weekday: "long", month: "short", day: "numeric" })}
+          </p>
         </div>
-        <div className="flex items-center gap-6">
-          <div className="text-right">
-            <p className="font-mono text-2xl tabular-nums">{now.toLocaleTimeString("en-PH", { hour12: false })}</p>
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
-              {now.toLocaleDateString("en-PH", { weekday: "long", month: "short", day: "numeric" })}
-            </p>
-          </div>
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium">{profile?.full_name ?? "Guard"}</p>
-            <button
-              onClick={logout}
-              className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition"
-            >
-              <LogOut className="h-3 w-3" /> Sign out
-            </button>
-          </div>
+      }
+    >
+      <div className="space-y-4">
+        {/* Stat cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <StatCard label="Entries today" value={todayCount} icon={Clock} accent="bg-blue-50 text-blue-700 border-blue-100" />
+          <StatCard label="Total recorded" value={logs.length} icon={ShieldCheck} accent="bg-emerald-50 text-emerald-700 border-emerald-100" />
+          <StatCard label="Denied / invalid" value={deniedCount} icon={AlertTriangle} accent="bg-rose-50 text-rose-700 border-rose-100" />
         </div>
-      </header>
 
-      {/* Stats */}
-      <div className="px-6 py-4 grid grid-cols-3 gap-3 border-b border-white/5">
-        <Stat icon={Clock}         label="Entries today"     value={todayCount}            tone="indigo" />
-        <Stat icon={TicketCheck}   label="Active passes now" value={activePasses.length}   tone="emerald" />
-        <Stat icon={AlertTriangle} label="Denied / invalid"  value={deniedCount}           tone="rose" />
-      </div>
-
-      {/* Two-column body */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[340px_1fr] min-h-0">
-        {/* Active passes panel */}
-        <aside className="border-r border-white/5 bg-slate-900/40 overflow-y-auto">
-          <div className="px-5 py-4 sticky top-0 bg-slate-900/60 backdrop-blur border-b border-white/5">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-300/80">Active passes</p>
-            <p className="text-xs text-slate-400 mt-0.5">Currently valid · auto-refreshes</p>
-          </div>
-          {passesLoading ? (
-            <div className="p-6 text-sm text-slate-500 flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading passes…
+        {/* QR-first layout: huge gate QR takes the main column, recent entries
+            live as a narrow side rail. Full history lives at /guardhouse/logs. */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4">
+          <div className="flex justify-center">
+            <div className="w-full max-w-2xl">
+              <GateQrCard size="xl" />
             </div>
-          ) : activePasses.length === 0 ? (
-            <div className="p-6 text-sm text-slate-500">
-              No passes are active right now.
-            </div>
-          ) : (
-            <ul className="divide-y divide-white/5">
-              {activePasses.map((pass) => (
-                <li key={pass.id} className="px-5 py-3.5">
-                  <p className="text-sm font-semibold text-slate-100">{pass.label}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Unit <span className="font-mono text-slate-200">{pass.unit_number}</span>
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Until {formatTime(pass.valid_until)} · {new Date(pass.valid_until).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-
-        {/* Live feed */}
-        <main className="overflow-y-auto">
-          <div className="px-6 py-4 sticky top-0 bg-slate-950/70 backdrop-blur border-b border-white/5 flex items-center justify-between z-10">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-300/80">Live entries</p>
-              <p className="text-xs text-slate-400 mt-0.5">Newest first · pushes in real time</p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-emerald-300">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              Live
-            </span>
           </div>
 
-          {logsLoading ? (
-            <div className="p-8 text-sm text-slate-500 flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading log…
+          <Card className="lg:max-h-[calc(100vh-16rem)] flex flex-col">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Recent entries</CardTitle>
+                  <CardDescription>Last {Math.min(logs.length, 6)} · pushes live</CardDescription>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  Live
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent className="px-0 pb-0 flex-1 overflow-y-auto">
+              {logsLoading ? (
+                <div className="px-5 py-6 text-sm text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading log…
+                </div>
+              ) : logs.length === 0 ? (
+                <div className="px-5 py-8 text-center">
+                  <ShieldCheck className="mx-auto h-8 w-8 text-slate-300 mb-2" />
+                  <p className="text-sm font-medium text-slate-700">No entries yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Visitor entries will appear here instantly.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {logs.slice(0, 6).map((row) => {
+                    const isNew = row.id === flashId;
+                    const denied = row.pass_status_at_entry !== "valid";
+                    return (
+                      <li
+                        key={row.id}
+                        className={
+                          "px-4 py-3 transition-colors duration-700 " +
+                          (isNew ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-slate-50/50")
+                        }
+                      >
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={
+                              "shrink-0 mt-0.5 h-7 w-7 rounded-full flex items-center justify-center border " +
+                              (denied
+                                ? "bg-rose-50 border-rose-200 text-rose-600"
+                                : "bg-emerald-50 border-emerald-200 text-emerald-600")
+                            }
+                          >
+                            {denied ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-sm font-semibold text-slate-900 truncate">
+                                {row.visitor_name}
+                              </p>
+                              <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                                {formatTime(row.entered_at)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              <Badge variant="outline" className="text-[9px] mr-1 align-middle">
+                                {PURPOSE_LABEL[row.purpose] ?? row.purpose}
+                              </Badge>
+                              Unit <span className="font-mono text-slate-700">{row.unit_number}</span>
+                            </p>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+            <div className="border-t border-border px-4 py-3 bg-slate-50/40">
+              <Link
+                to="/guardhouse/logs"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800"
+              >
+                View full visitor log
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-          ) : logs.length === 0 ? (
-            <div className="p-12 text-center">
-              <ShieldCheck className="mx-auto h-10 w-10 text-slate-700 mb-3" />
-              <p className="text-sm font-medium text-slate-300">No entries yet</p>
-              <p className="text-xs text-slate-500 mt-1">
-                When a visitor scans a QR pass, their entry will appear here instantly.
-              </p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-white/5">
-              {logs.map((row) => {
-                const isNew = row.id === flashId;
-                const denied = row.pass_status_at_entry !== "valid";
-                return (
-                  <li
-                    key={row.id}
-                    className={`px-6 py-4 flex items-start gap-4 transition-colors duration-700 ${
-                      isNew ? "bg-emerald-500/10 ring-1 ring-emerald-500/30" : "hover:bg-white/[0.02]"
-                    }`}
-                  >
-                    <div
-                      className={`shrink-0 mt-1 h-9 w-9 rounded-full flex items-center justify-center border ${
-                        denied
-                          ? "bg-rose-500/15 border-rose-500/40 text-rose-300"
-                          : "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                      }`}
-                    >
-                      {denied ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold text-slate-100 truncate">{row.visitor_name}</p>
-                        <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-white/10 text-slate-300">
-                          {PURPOSE_LABEL[row.purpose] ?? row.purpose}
-                        </span>
-                        <StatusPill status={row.pass_status_at_entry} />
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Unit <span className="font-mono text-slate-200">{row.unit_number}</span>
-                        {row.visitor_passes?.label && (
-                          <> · Pass: <span className="text-slate-300">{row.visitor_passes.label}</span></>
-                        )}
-                        {row.vehicle_plate && (
-                          <> · Plate <span className="font-mono text-slate-200">{row.vehicle_plate}</span></>
-                        )}
-                        {row.phone && <> · {row.phone}</>}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-mono text-sm text-slate-200 tabular-nums">{formatTime(row.entered_at)}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">{formatDate(row.entered_at).split(",")[0]}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </main>
+          </Card>
+        </div>
       </div>
-    </div>
+    </GuardShell>
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }) {
-  const tones = {
-    indigo:  "bg-indigo-500/10 border-indigo-500/30 text-indigo-300",
-    emerald: "bg-emerald-500/10 border-emerald-500/30 text-emerald-300",
-    rose:    "bg-rose-500/10 border-rose-500/30 text-rose-300",
-  };
+function StatCard({ label, value, icon: Icon, accent }) {
   return (
-    <div className={`rounded-xl border px-4 py-3 flex items-center gap-3 ${tones[tone] ?? tones.indigo}`}>
-      <Icon className="h-5 w-5" />
-      <div>
-        <p className="text-2xl font-bold tabular-nums">{value}</p>
-        <p className="text-[10px] uppercase tracking-[0.18em] opacity-80">{label}</p>
-      </div>
-    </div>
+    <Card>
+      <CardContent className="p-4 flex items-center gap-3">
+        <div className={`h-10 w-10 rounded-lg flex items-center justify-center border ${accent}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="text-2xl font-bold text-slate-900 tabular-nums">{value}</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -9,10 +9,10 @@ import ResidentFirstLoginPasswordPage from "../features/resident-portal/Resident
 import ResidentPortal from "../features/resident-portal/ResidentPortal";
 import MockPaymentScreen from "../features/mock-pay/MockPaymentScreen";
 import VisitorEntryForm from "../features/visitor/VisitorEntryForm";
-import VisitorPassesList from "../features/guardhouse/VisitorPassesList";
 import AdminVisitorLogs from "../features/guardhouse/AdminVisitorLogs";
 import GuardManagementList from "../features/guardhouse/GuardManagementList";
 import GuardKioskView from "../features/guardhouse/GuardKioskView";
+import GuardLogsView from "../features/guardhouse/GuardLogsView";
 
 const router = createBrowserRouter([
   { path: "/",       element: <Navigate to="/login" replace /> },
@@ -43,10 +43,6 @@ const router = createBrowserRouter([
     element: <ProtectedRoute requiredRole="admin"><PaymentList /></ProtectedRoute>,
   },
   {
-    path: "/admin/visitor-passes",
-    element: <ProtectedRoute requiredRole="admin"><VisitorPassesList /></ProtectedRoute>,
-  },
-  {
     path: "/admin/visitor-logs",
     element: <ProtectedRoute requiredRole="admin"><AdminVisitorLogs /></ProtectedRoute>,
   },
@@ -59,6 +55,10 @@ const router = createBrowserRouter([
   {
     path: "/guardhouse",
     element: <ProtectedRoute requiredRole="guard"><GuardKioskView /></ProtectedRoute>,
+  },
+  {
+    path: "/guardhouse/logs",
+    element: <ProtectedRoute requiredRole="guard"><GuardLogsView /></ProtectedRoute>,
   },
 
   // Resident portal

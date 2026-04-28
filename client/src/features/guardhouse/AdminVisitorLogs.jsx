@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/Table";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
+import { GateQrCard } from "./GateQrCard";
 
 const PURPOSE_LABEL = {
   delivery: "Delivery",
@@ -135,7 +136,8 @@ export default function AdminVisitorLogs() {
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4 items-start">
+        <div className="space-y-4 min-w-0">
         <Card>
           <CardContent className="p-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -230,6 +232,11 @@ export default function AdminVisitorLogs() {
             )}
           </CardContent>
         </Card>
+        </div>
+
+        <aside className="lg:sticky lg:top-24">
+          <GateQrCard size="md" />
+        </aside>
       </div>
     </AppShell>
   );
