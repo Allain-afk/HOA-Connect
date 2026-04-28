@@ -90,12 +90,17 @@ Deno.serve(async (request) => {
 
   const { data: pass, error: passError } = await sb
     .from("visitor_passes")
-    .select("id, hoa_id, label, unit_number, valid_from, valid_until, max_uses, status, hoa(name)")
+    .select("id, hoa_id, label, unit_number, valid_from, valid_until, max_uses, status, hoa:hoa_id(name)")
     .eq("access_token", token)
     .maybeSingle();
 
   if (passError) {
-    return jsonResponse(request, { ok: false, error: "Could not look up pass." }, 500);
+    console.error("visitor_passes lookup failed", passError);
+    return jsonResponse(
+      request,
+      { ok: false, error: `Could not look up pass: ${passError.message ?? "unknown error"}` },
+      500
+    );
   }
   if (!pass) {
     return jsonResponse(request, { ok: false, error: "Invalid or unknown QR code." }, 404);
