@@ -1,23 +1,31 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
-export function usePayments(residentId) {
+export function usePayments(filters = {}) {
   const { profile } = useAuthStore();
+  const residentId = filters.residentId;
+  const page = filters.page || 1;
+  const pageSize = filters.pageSize || 20;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
   return useQuery({
-    queryKey: ["payments", profile?.hoa_id, residentId],
+    queryKey: ["payments", profile?.hoa_id, filters],
     queryFn: async () => {
       let query = supabase
         .from("payments")
-        .select("*, residents(unit_number, owner_name), invoices(period_label, total_due)")
+        .select("*, residents(unit_number, owner_name), invoices(period_label, total_due)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
-        .order("paid_at", { ascending: false });
+        .order("paid_at", { ascending: false })
+        .range(from, to);
 
       if (residentId) query = query.eq("resident_id", residentId);
 
-      const { data, error } = await query;
+      const { data, error, count } = await query;
       if (error) throw error;
-      return data;
+      return { data, count };
     },
     enabled: !!profile?.hoa_id,
   });
@@ -73,12 +81,19 @@ export function useRecordPayment() {
         .single();
       if (error) throw error;
       return data;
-      // NOTE: Auto-reconciliation trigger fires automatically in PostgreSQL
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      toast.success("Payment recorded", {
+        description: `Successfully recorded PHP ${Number(data.amount_paid).toFixed(2)} payment.`,
+      });
       qc.invalidateQueries({ queryKey: ["payments"] });
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: (error) => {
+      toast.error("Failed to record payment", {
+        description: error.message,
+      });
+    }
   });
 }

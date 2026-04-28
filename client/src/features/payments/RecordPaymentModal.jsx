@@ -46,11 +46,15 @@ export function RecordPaymentModal({
   const [form, setForm] = useState(() => createDefaultForm(defaultResidentId, defaultInvoiceId));
   const [error, setError] = useState("");
 
-  const { data: residents } = useResidents();
-  const { data: invoices } = useInvoices(
+  const { data: residentsResponse } = useResidents();
+  const residents = residentsResponse?.data;
+  
+  const { data: invoicesResponse } = useInvoices(
     form.resident_id ? { residentId: form.resident_id } : {},
     { enabled: !!form.resident_id }
   );
+  const invoices = invoicesResponse?.data;
+  
   const { mutate: record, isPending } = useRecordPayment();
 
   const unpaidInvoices = useMemo(

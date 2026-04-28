@@ -1,19 +1,31 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
-export function useResidents() {
+export function useResidents(filters = {}) {
   const { profile } = useAuthStore();
+  const page = filters.page || 1;
+  const pageSize = filters.pageSize || 20;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
   return useQuery({
-    queryKey: ["residents", profile?.hoa_id],
+    queryKey: ["residents", profile?.hoa_id, filters],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("residents")
-        .select("*, invoices(status, period_month, period_year, total_due, due_date)")
+        .select("*, invoices(status, period_month, period_year, total_due, due_date)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
-        .order("unit_number");
+        .order("unit_number")
+        .range(from, to);
+
+      if (filters.status) query = query.eq("status", filters.status);
+      if (filters.search) query = query.or(`owner_name.ilike.%${filters.search}%,unit_number.ilike.%${filters.search}%`);
+
+      const { data, error, count } = await query;
       if (error) throw error;
-      return data;
+      return { data, count };
     },
     enabled: !!profile?.hoa_id,
   });
@@ -32,10 +44,18 @@ export function useCreateResident() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      toast.success("Resident created", {
+        description: `Successfully added ${data.owner_name} to Unit ${data.unit_number}.`,
+      });
       qc.invalidateQueries({ queryKey: ["residents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: (error) => {
+      toast.error("Failed to create resident", {
+        description: error.message,
+      });
+    }
   });
 }
 
@@ -52,7 +72,32 @@ export function useUpdateResident() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onMutate: async (updatedResident) => {
+      await qc.cancelQueries({ queryKey: ["residents"] });
+      const previousResidents = qc.getQueryData(["residents"]);
+
+      qc.setQueryData(["residents"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.map(res => res.id === updatedResident.id ? { ...res, ...updatedResident } : res)
+        };
+      });
+
+      return { previousResidents };
+    },
+    onSuccess: (data) => {
+      toast.success("Resident updated", {
+        description: `Changes to ${data.owner_name} have been saved.`,
+      });
+    },
+    onError: (err, variables, context) => {
+      qc.setQueryData(["residents"], context.previousResidents);
+      toast.error("Update failed", {
+        description: err.message,
+      });
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["residents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
@@ -69,7 +114,30 @@ export function useDeactivateResident() {
         .eq("id", id);
       if (error) throw error;
     },
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["residents"] });
+      const previousResidents = qc.getQueryData(["residents"]);
+
+      qc.setQueryData(["residents"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.map(res => res.id === id ? { ...res, status: "inactive" } : res)
+        };
+      });
+
+      return { previousResidents };
+    },
     onSuccess: () => {
+      toast.success("Resident deactivated");
+    },
+    onError: (err, id, context) => {
+      qc.setQueryData(["residents"], context.previousResidents);
+      toast.error("Deactivation failed", {
+        description: err.message,
+      });
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["residents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
@@ -107,8 +175,16 @@ export function useProvisionResidentAccess() {
         full_name: fullName,
       }),
     onSuccess: () => {
+      toast.success("Portal access provisioned", {
+        description: "Credentials have been sent to the resident's email.",
+      });
       qc.invalidateQueries({ queryKey: ["residents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+    onError: (error) => {
+      toast.error("Provisioning failed", {
+        description: error.message,
+      });
+    }
   });
 }

@@ -20,7 +20,8 @@ import { ResidentForm } from "./ResidentForm";
 import { useDeactivateResident, useResidents } from "./useResidents";
 
 export default function ResidentList() {
-  const { data: residents, isLoading } = useResidents();
+  const { data: residentsResponse, isLoading } = useResidents();
+  const residents = residentsResponse?.data;
   const { mutate: deactivate } = useDeactivateResident();
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState(null);

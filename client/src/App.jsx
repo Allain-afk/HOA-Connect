@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
 import { queryClient } from "./lib/queryClient";
 import { AppRouter } from "./router";
 import { supabase } from "./lib/supabase";
@@ -66,6 +67,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthSync />
       <AppRouter />
+      <Toaster position="top-right" richColors closeButton />
     </QueryClientProvider>
   );
 }

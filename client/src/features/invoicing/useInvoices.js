@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
@@ -21,24 +22,29 @@ function isDateString(value) {
 
 export function useInvoices(filters = {}, options = {}) {
   const { profile } = useAuthStore();
+  const page = filters.page || 1;
+  const pageSize = filters.pageSize || 20;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
 
   return useQuery({
     queryKey: ["invoices", profile?.hoa_id, filters],
     queryFn: async () => {
       let query = supabase
         .from("invoices")
-        .select("*, residents(unit_number, owner_name, email, phone), payments(amount_paid)")
+        .select("*, residents(unit_number, owner_name, email, phone), payments(amount_paid)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
-        .order("issued_at", { ascending: false });
+        .order("issued_at", { ascending: false })
+        .range(from, to);
 
       if (filters.status) query = query.eq("status", filters.status);
       if (filters.month) query = query.eq("period_month", filters.month);
       if (filters.year) query = query.eq("period_year", filters.year);
       if (filters.residentId) query = query.eq("resident_id", filters.residentId);
 
-      const { data, error } = await query;
+      const { data, error, count } = await query;
       if (error) throw error;
-      return data;
+      return { data, count };
     },
     enabled: !!profile?.hoa_id && (options.enabled ?? true),
   });
@@ -116,7 +122,7 @@ export function useGenerateInvoices() {
         period_month: normalizedMonth,
         period_year: normalizedYear,
         amount_due: resident.monthly_dues,
-        penalty_amount: 0, // PHP 5 penalty is applied to overdue invoices later in the cycle.
+        penalty_amount: 0,
         due_date: useCustomDueDate
           ? normalizedCustomDueDate
           : toDateString(normalizedYear, normalizedMonth, clampDueDay(resident.default_due_day)),
@@ -128,10 +134,25 @@ export function useGenerateInvoices() {
 
       return { created: toCreate.length, skipped: existingIds.size, scopeLabel };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      
+      if (result.created > 0) {
+        toast.success("Invoices generated", {
+          description: `Successfully created ${result.created} invoices for ${result.scopeLabel}.`,
+        });
+      } else {
+        toast.info("No invoices created", {
+          description: `All targeted residents already have invoices for this period.`,
+        });
+      }
     },
+    onError: (error) => {
+      toast.error("Generation failed", {
+        description: error.message,
+      });
+    }
   });
 }
 
@@ -161,7 +182,31 @@ export function useVoidInvoice() {
 
       if (invoiceDeleteError) throw invoiceDeleteError;
     },
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["invoices"] });
+      const previousInvoices = qc.getQueryData(["invoices"]);
+      
+      qc.setQueryData(["invoices"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.filter(inv => inv.id !== id),
+          count: old.count - 1
+        };
+      });
+
+      return { previousInvoices };
+    },
+    onError: (err, id, context) => {
+      qc.setQueryData(["invoices"], context.previousInvoices);
+      toast.error("Failed to void invoice", {
+        description: err.message,
+      });
+    },
     onSuccess: () => {
+      toast.success("Invoice voided successfully");
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["payments"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -231,7 +276,40 @@ export function useSendNotification() {
         },
       };
     },
-    onSuccess: () => {
+    onMutate: async ({ invoiceId }) => {
+      await qc.cancelQueries({ queryKey: ["invoices"] });
+      const previousInvoices = qc.getQueryData(["invoices"]);
+
+      qc.setQueryData(["invoices"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.map(inv => 
+            inv.id === invoiceId ? { ...inv, notified_at: new Date().toISOString() } : inv
+          )
+        };
+      });
+
+      return { previousInvoices };
+    },
+    onError: (err, variables, context) => {
+      qc.setQueryData(["invoices"], context.previousInvoices);
+      toast.error("Failed to send notification", {
+        description: err.message,
+      });
+    },
+    onSuccess: (result) => {
+      if (result.status === "already_unread") {
+        toast.info("Notification already sent", {
+          description: "A reminder is already unread in the resident portal.",
+        });
+      } else {
+        toast.success("Notification sent", {
+          description: "Reminder has been queued for the resident.",
+        });
+      }
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["portal-notifications"] });

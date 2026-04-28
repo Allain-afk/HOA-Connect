@@ -1,5 +1,6 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const buttonVariants = cva(
@@ -8,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "btn-gradient shadow-blue-sm font-semibold",
+          "btn-gradient shadow-blue-sm font-semibold text-white",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
@@ -33,15 +34,37 @@ const buttonVariants = cva(
   }
 );
 
-export function Button({ className, variant, size, children, asChild = false, type, ...props }) {
-  const Comp = asChild ? Slot : "button";
+export function Button({ 
+  className, 
+  variant, 
+  size, 
+  children, 
+  asChild = false, 
+  type, 
+  isLoading = false,
+  disabled,
+  ...props 
+}) {
+  if (asChild) {
+    return (
+      <Slot
+        className={cn(buttonVariants({ variant, size, className }))}
+        {...props}
+      >
+        {children}
+      </Slot>
+    );
+  }
+
   return (
-    <Comp
+    <button
       className={cn(buttonVariants({ variant, size, className }))}
-      type={asChild ? undefined : (type ?? "button")}
+      type={type ?? "button"}
+      disabled={disabled || isLoading}
       {...props}
     >
-      {children}
-    </Comp>
+      {isLoading && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
+      <span className={cn(isLoading && "opacity-0")}>{children}</span>
+    </button>
   );
 }

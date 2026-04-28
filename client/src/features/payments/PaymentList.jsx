@@ -18,7 +18,8 @@ import { RecordPaymentModal } from "./RecordPaymentModal";
 import { usePayments } from "./usePayments";
 
 export default function PaymentList() {
-  const { data: payments, isLoading, refetch } = usePayments();
+  const { data: paymentsResponse, isLoading, refetch } = usePayments();
+  const payments = paymentsResponse?.data;
   const [showRecord, setShowRecord] = useState(false);
 
   const headerActions = (

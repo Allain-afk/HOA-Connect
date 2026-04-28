@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -57,62 +58,38 @@ const PROVIDER_LOOKUP = ONLINE_PAYMENT_PROVIDERS.reduce((map, provider) => {
   return map;
 }, {});
 
-function hashSeed(seed) {
-  let hash = 2166136261;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash ^= seed.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
+function MockQrCode({ value, placeholder }) {
+  const [dataUrl, setDataUrl] = useState(null);
 
-function nextHash(hash) {
-  return (Math.imul(hash, 1664525) + 1013904223) >>> 0;
-}
+  useEffect(() => {
+    if (!value) return undefined;
+    let cancelled = false;
+    QRCode.toDataURL(value, { width: 320, margin: 1, errorCorrectionLevel: "M" })
+      .then((url) => {
+        if (!cancelled) setDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [value]);
 
-function isFinderPatternCell(row, col, size) {
-  const inTopLeft = row <= 6 && col <= 6;
-  const inTopRight = row <= 6 && col >= size - 7;
-  const inBottomLeft = row >= size - 7 && col <= 6;
-  return inTopLeft || inTopRight || inBottomLeft;
-}
-
-function getFinderPatternValue(row, col, size) {
-  const localRow = row <= 6 ? row : row - (size - 7);
-  const localCol = col <= 6 ? col : col - (size - 7);
-  const border = localRow === 0 || localRow === 6 || localCol === 0 || localCol === 6;
-  const center = localRow >= 2 && localRow <= 4 && localCol >= 2 && localCol <= 4;
-  return border || center;
-}
-
-function MockQrCode({ seed }) {
-  const size = 25;
-  const cells = [];
-  let hash = hashSeed(seed || "hoa-connect-mock");
-
-  for (let row = 0; row < size; row += 1) {
-    for (let col = 0; col < size; col += 1) {
-      if (isFinderPatternCell(row, col, size)) {
-        if (getFinderPatternValue(row, col, size)) {
-          cells.push({ row, col });
-        }
-        continue;
-      }
-
-      hash = nextHash(hash);
-      if ((hash & 1) === 1) {
-        cells.push({ row, col });
-      }
-    }
+  if (!value || !dataUrl) {
+    return (
+      <div className="flex h-52 w-52 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-400">
+        {placeholder ?? "Select a provider to generate QR"}
+      </div>
+    );
   }
 
   return (
-    <svg viewBox="0 0 25 25" className="h-52 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-inner">
-      <rect x="0" y="0" width="25" height="25" fill="#ffffff" />
-      {cells.map((cell) => (
-        <rect key={`${cell.row}-${cell.col}`} x={cell.col} y={cell.row} width="1" height="1" fill="#0f172a" />
-      ))}
-    </svg>
+    <img
+      src={dataUrl}
+      alt="Scan to pay"
+      className="h-52 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-inner"
+    />
   );
 }
 
@@ -373,9 +350,10 @@ export default function ResidentPortal() {
       : "";
   const payableInvoicePaidSoFar = payableInvoice ? getInvoicePaidSoFar(payableInvoice) : 0;
   const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
-  const qrSeed = payableInvoice && selectedProviderId
-    ? `${payableInvoice.id}:${selectedProviderId}:${payableInvoiceRemaining}`
-    : "hoa-connect-resident-mock";
+  const payUrl =
+    payableInvoice?.payment_token && typeof window !== "undefined"
+      ? `${window.location.origin}/pay/${payableInvoice.payment_token}`
+      : null;
 
   const upcomingEvents = events.data ?? [];
   const unreadNotifications = notifications.data ?? [];
@@ -894,7 +872,7 @@ export default function ResidentPortal() {
 
               <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
                 <div className="flex flex-col items-center gap-3">
-                  <MockQrCode seed={qrSeed} />
+                  <MockQrCode value={payUrl} placeholder="Open this invoice to generate a QR" />
                   <div className="text-center">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Mock Scan Reference</p>
                     <p className="mt-1 font-mono text-xs font-bold text-slate-800">{mockReference || "Select a provider to generate QR"}</p>

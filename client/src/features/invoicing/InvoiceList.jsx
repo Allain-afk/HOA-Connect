@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Bell, Coins, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Bell, Coins, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "../../components/layout/AppShell";
 import { Card, CardContent } from "../../components/ui/Card";
@@ -35,7 +36,10 @@ export default function InvoiceList() {
     year: searchParams.get("year") ?? "",
   };
 
-  const { data: invoices, isLoading, refetch } = useInvoices(filters);
+  const { data: invoicesResponse, isLoading, refetch } = useInvoices(filters);
+  const invoices = invoicesResponse?.data;
+  const totalCount = invoicesResponse?.count ?? 0;
+  
   const { mutate: sendNotification, isPending: notifying } = useSendNotification();
   const { mutate: voidInvoice, isPending: voiding } = useVoidInvoice();
 
@@ -54,7 +58,7 @@ export default function InvoiceList() {
       accumulator[status] = (invoices ?? []).filter((invoice) => invoice.status === status).length;
       return accumulator;
     },
-    { all: (invoices ?? []).length }
+    { all: totalCount }
   );
 
   const setFilter = (key, value) => {
@@ -70,6 +74,17 @@ export default function InvoiceList() {
       { invoiceId: invoice.id, residentId: invoice.resident_id },
       { onSettled: () => setRowAction(null) }
     );
+  };
+
+  const handleCopyPayLink = async (invoice) => {
+    if (!invoice.payment_token) return;
+    const url = `${window.location.origin}/pay/${invoice.payment_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Payment link copied", { description: url });
+    } catch {
+      toast.info("Payment link", { description: url });
+    }
   };
 
   const handleVoid = (invoice) => {
@@ -248,6 +263,16 @@ export default function InvoiceList() {
                                 >
                                   <Coins className="h-3.5 w-3.5" />
                                   Collect
+                                </Button>
+                              )}
+                              {canCollect && invoice.payment_token && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleCopyPayLink(invoice)}
+                                >
+                                  <Link2 className="h-3.5 w-3.5" />
+                                  Pay link
                                 </Button>
                               )}
                               {canNotify && (

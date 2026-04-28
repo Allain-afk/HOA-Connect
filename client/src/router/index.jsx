@@ -7,11 +7,15 @@ import ResidentList from "../features/residents/ResidentList";
 import PaymentList from "../features/payments/PaymentList";
 import ResidentFirstLoginPasswordPage from "../features/resident-portal/ResidentFirstLoginPasswordPage";
 import ResidentPortal from "../features/resident-portal/ResidentPortal";
+import MockPaymentScreen from "../features/mock-pay/MockPaymentScreen";
 
 const router = createBrowserRouter([
   { path: "/",       element: <Navigate to="/login" replace /> },
   { path: "/login",  element: <LoginPage /> },
   { path: "/signup", element: <Navigate to="/login" replace /> },
+
+  // Public mock payment portal (QR target — no auth required)
+  { path: "/pay/:token", element: <MockPaymentScreen /> },
 
   // Admin routes
   {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Building2, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { Button } from "../../components/ui/Button";
@@ -51,6 +52,11 @@ export default function LoginPage() {
       if (authError) throw authError;
       setSession(data.session);
       const profile = await fetchProfile(data.user.id);
+      
+      toast.success("Welcome back!", {
+        description: `Logged in as ${data.user.email}`,
+      });
+
       if (profile?.role === "admin") navigate("/admin");
       else {
         const residentAccess = await fetchResidentAccess(data.user.id);
@@ -61,7 +67,9 @@ export default function LoginPage() {
         }
       }
     } catch (err) {
-      setError(err.message ?? "Login failed. Please try again.");
+      const msg = err.message ?? "Login failed. Please try again.";
+      setError(msg);
+      toast.error("Login failed", { description: msg });
     } finally {
       setLoading(false);
     }
@@ -139,12 +147,8 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full h-10 mt-2 font-medium" disabled={loading}>
-                {loading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</>
-                ) : (
-                  <><span>Sign in</span></>
-                )}
+              <Button type="submit" className="w-full h-10 mt-2 font-medium" isLoading={loading}>
+                Sign in
               </Button>
             </form>
 
