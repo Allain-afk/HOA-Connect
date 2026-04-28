@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CheckCircle2, ShieldCheck, Building2, Loader2 } from "lucide-react";
-import { invokeSupabaseFunction } from "../../lib/supabase";
+import { callPublicFunction } from "../../lib/publicFunction";
 import { Button } from "../../components/ui/Button";
 
 const METHODS = [
@@ -31,7 +31,7 @@ export default function MockPaymentScreen() {
     let cancelled = false;
     async function lookup() {
       try {
-        const data = await invokeSupabaseFunction("mock-pay-public", { token, action: "lookup" });
+        const data = await callPublicFunction("mock-pay-public", { token, action: "lookup" });
         if (cancelled) return;
         if (!data?.ok) {
           setError(data?.error ?? "Invalid payment link.");
@@ -61,7 +61,7 @@ export default function MockPaymentScreen() {
     setPhase("paying");
     setError(null);
     try {
-      const data = await invokeSupabaseFunction("mock-pay-public", {
+      const data = await callPublicFunction("mock-pay-public", {
         token,
         action: "pay",
         method,
