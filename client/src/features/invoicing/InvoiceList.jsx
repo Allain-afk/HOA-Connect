@@ -18,6 +18,7 @@ import {
 } from "../../components/ui/Table";
 import { Badge } from "../../components/ui/Badge";
 import { formatDate, formatPHP } from "../../lib/formatters";
+import { buildPayLink } from "../../lib/payLink";
 import { RecordPaymentModal } from "../payments/RecordPaymentModal";
 import { GenerateInvoicesModal } from "./GenerateInvoicesModal";
 import { useInvoices, useSendNotification, useVoidInvoice } from "./useInvoices";
@@ -77,8 +78,8 @@ export default function InvoiceList() {
   };
 
   const handleCopyPayLink = async (invoice) => {
-    if (!invoice.payment_token) return;
-    const url = `${window.location.origin}/pay/${invoice.payment_token}`;
+    const url = buildPayLink(invoice.payment_token);
+    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       toast.success("Payment link copied", { description: url });

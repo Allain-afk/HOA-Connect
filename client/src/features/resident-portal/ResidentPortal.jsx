@@ -21,6 +21,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { getClosestInvoiceToCurrentPeriod } from "../../lib/invoiceSelection";
+import { buildPayLink } from "../../lib/payLink";
 import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { PAYMENT_METHOD_LABELS, formatPHP, formatDate } from "../../lib/formatters";
@@ -350,10 +351,7 @@ export default function ResidentPortal() {
       : "";
   const payableInvoicePaidSoFar = payableInvoice ? getInvoicePaidSoFar(payableInvoice) : 0;
   const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
-  const payUrl =
-    payableInvoice?.payment_token && typeof window !== "undefined"
-      ? `${window.location.origin}/pay/${payableInvoice.payment_token}`
-      : null;
+  const payUrl = buildPayLink(payableInvoice?.payment_token);
 
   const upcomingEvents = events.data ?? [];
   const unreadNotifications = notifications.data ?? [];

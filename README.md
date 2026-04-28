@@ -83,6 +83,32 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ---
 
+## Deploy to Vercel
+
+The frontend is a Vite SPA in [`client/`](./client/). The Supabase backend (database + Edge Functions) is deployed separately via the Supabase CLI; Vercel only hosts the static client.
+
+### One-time setup
+
+1. **Import the repo** at [vercel.com/new](https://vercel.com/new).
+2. **Set Root Directory to `client`** in the project's General settings — otherwise Vercel won't find `package.json`. The Framework Preset auto-detects as **Vite**.
+3. **Environment Variables** (Project Settings -> Environment Variables, scope to Production + Preview):
+   - `VITE_SUPABASE_URL` — your Supabase project URL.
+   - `VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY` — the publishable (or legacy anon) key.
+   - `VITE_PUBLIC_APP_URL` — the canonical production origin (e.g. `https://hoa-connect.vercel.app`). Used to build the QR-code payment links so they always point at production, even when generated from a preview deployment.
+4. **Supabase CORS / Auth allowed URLs** — add the Vercel domain (`https://<your>.vercel.app`) to Supabase Auth -> URL Configuration so logins and Realtime work from production.
+5. **Deploy Edge Functions** from your local machine (these don't run on Vercel):
+   ```bash
+   supabase functions deploy mock-pay-public --project-ref <ref> --no-verify-jwt
+   supabase functions deploy resident-mock-pay-invoice --project-ref <ref> --no-verify-jwt
+   supabase functions deploy admin-provision-resident-access --project-ref <ref> --no-verify-jwt
+   supabase functions deploy resident-complete-first-login --project-ref <ref> --no-verify-jwt
+   ```
+6. **Run the migrations** (`supabase/0XX_*.sql`, including `011_invoice_payment_token.sql`) in the Supabase SQL editor before the first production deploy.
+
+SPA routing (e.g. `/pay/:token` direct-loads from a QR scan) is handled by [`client/vercel.json`](./client/vercel.json), which rewrites all paths to `index.html`.
+
+---
+
 ## Project Structure
 
 ```text
