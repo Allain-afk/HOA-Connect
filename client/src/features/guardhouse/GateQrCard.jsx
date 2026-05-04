@@ -19,20 +19,27 @@ function buildVisitLink(token) {
 // and on the admin Visitor Logs page (so admins can copy/print the link).
 export function GateQrCard({ size = "md" }) {
   const { data: gate, isLoading } = useGatePass();
-  const [dataUrl, setDataUrl] = useState(null);
+  const [qrImage, setQrImage] = useState(null);
 
   const visitUrl = buildVisitLink(gate?.access_token);
 
   useEffect(() => {
-    if (!visitUrl) {
-      setDataUrl(null);
-      return;
-    }
+    if (!visitUrl) return undefined;
+
+    let cancelled = false;
     const px =
       size === "xl" ? 720 : size === "lg" ? 480 : size === "sm" ? 200 : 320;
     QRCode.toDataURL(visitUrl, { width: px, margin: 1, errorCorrectionLevel: "M" })
-      .then(setDataUrl)
-      .catch(() => setDataUrl(null));
+      .then((dataUrl) => {
+        if (!cancelled) setQrImage({ visitUrl, dataUrl });
+      })
+      .catch(() => {
+        if (!cancelled) setQrImage(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [visitUrl, size]);
 
   async function copyLink() {
@@ -53,6 +60,7 @@ export function GateQrCard({ size = "md" }) {
         : size === "sm"
           ? "h-40 w-40"
           : "h-56 w-56";
+  const currentQrDataUrl = qrImage?.visitUrl === visitUrl ? qrImage.dataUrl : null;
 
   return (
     <Card>
@@ -64,10 +72,10 @@ export function GateQrCard({ size = "md" }) {
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-4">
         <div className={`${qrPx} rounded-2xl border border-slate-200 bg-white p-3 shadow-inner flex items-center justify-center`}>
-          {isLoading || !dataUrl ? (
+          {isLoading || !currentQrDataUrl ? (
             <QrCode className="h-12 w-12 text-slate-300" />
           ) : (
-            <img src={dataUrl} alt="Gate visitor check-in QR" className="h-full w-full" />
+            <img src={currentQrDataUrl} alt="Gate visitor check-in QR" className="h-full w-full" />
           )}
         </div>
 

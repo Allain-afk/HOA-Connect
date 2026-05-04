@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -263,7 +263,6 @@ export default function ResidentPortal() {
   });
   const [maintenanceError, setMaintenanceError] = useState("");
   const [maintenanceSuccess, setMaintenanceSuccess] = useState("");
-  const [activeNotificationId, setActiveNotificationId] = useState(null);
   const [dismissedNotificationIds, setDismissedNotificationIds] = useState([]);
 
   const events = useQuery({
@@ -354,9 +353,14 @@ export default function ResidentPortal() {
   const payUrl = buildPayLink(payableInvoice?.payment_token);
 
   const upcomingEvents = events.data ?? [];
-  const unreadNotifications = notifications.data ?? [];
-  const activeNotification =
-    unreadNotifications.find((notificationItem) => notificationItem.id === activeNotificationId) ?? null;
+  const unreadNotifications = useMemo(() => notifications.data ?? [], [notifications.data]);
+  const activeNotification = useMemo(
+    () =>
+      unreadNotifications.find(
+        (notificationItem) => !dismissedNotificationIds.includes(notificationItem.id)
+      ) ?? null,
+    [dismissedNotificationIds, unreadNotifications]
+  );
 
   const dismissNotification = useCallback(
     async (notificationId) => {
@@ -365,7 +369,6 @@ export default function ResidentPortal() {
       setDismissedNotificationIds((previous) =>
         previous.includes(notificationId) ? previous : [...previous, notificationId]
       );
-      setActiveNotificationId((current) => (current === notificationId ? null : current));
 
       try {
         await markNotificationRead.mutateAsync(notificationId);
@@ -377,30 +380,14 @@ export default function ResidentPortal() {
   );
 
   useEffect(() => {
-    if (unreadNotifications.length === 0) {
-      setActiveNotificationId(null);
-      return;
-    }
-
-    if (activeNotificationId && unreadNotifications.some((item) => item.id === activeNotificationId)) {
-      return;
-    }
-
-    const nextUnread = unreadNotifications.find((item) => !dismissedNotificationIds.includes(item.id));
-    if (nextUnread) {
-      setActiveNotificationId(nextUnread.id);
-    }
-  }, [activeNotificationId, dismissedNotificationIds, unreadNotifications]);
-
-  useEffect(() => {
-    if (!activeNotificationId) return undefined;
+    if (!activeNotification) return undefined;
 
     const timer = window.setTimeout(() => {
-      void dismissNotification(activeNotificationId);
+      void dismissNotification(activeNotification.id);
     }, 12000);
 
     return () => window.clearTimeout(timer);
-  }, [activeNotificationId, dismissNotification]);
+  }, [activeNotification, dismissNotification]);
 
   if (resident.isLoading) {
     return (

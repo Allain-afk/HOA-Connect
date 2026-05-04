@@ -73,9 +73,12 @@ export default function GuardLogsView() {
     const newest = logs[0];
     if (!seenRef.current.has(newest.id)) {
       seenRef.current.add(newest.id);
-      setFlashId(newest.id);
-      const t = setTimeout(() => setFlashId(null), 2500);
-      return () => clearTimeout(t);
+      const flashTimer = window.setTimeout(() => setFlashId(newest.id), 0);
+      const clearTimer = window.setTimeout(() => setFlashId(null), 2500);
+      return () => {
+        window.clearTimeout(flashTimer);
+        window.clearTimeout(clearTimer);
+      };
     }
   }, [logs]);
 
@@ -201,7 +204,9 @@ export default function GuardLogsView() {
   );
 }
 
-function StatCard({ label, value, icon: Icon, accent }) {
+function StatCard({ label, value, icon, accent }) {
+  const Icon = icon;
+
   return (
     <Card>
       <CardContent className="p-4 flex items-center gap-3">

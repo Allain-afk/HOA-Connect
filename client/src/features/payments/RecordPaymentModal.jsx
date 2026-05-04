@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -69,31 +69,23 @@ export function RecordPaymentModal({
     () => sortInvoicesByClosestPeriod(unpaidInvoices),
     [unpaidInvoices]
   );
-  const selectedInvoice = sortedUnpaidInvoices.find((invoice) => invoice.id === form.invoice_id);
+  const selectedInvoiceId =
+    form.resident_id && sortedUnpaidInvoices.length > 0
+      ? sortedUnpaidInvoices.some((invoice) => invoice.id === form.invoice_id)
+        ? form.invoice_id
+        : sortedUnpaidInvoices[0].id
+      : "";
+  const selectedInvoice = sortedUnpaidInvoices.find((invoice) => invoice.id === selectedInvoiceId);
   const selectedInvoicePaidSoFar = selectedInvoice ? getInvoicePaidSoFar(selectedInvoice) : 0;
   const selectedInvoiceRemaining = selectedInvoice ? getInvoiceRemainingDue(selectedInvoice) : 0;
   const displayedAmount =
     form.amount_paid || (selectedInvoice ? String(selectedInvoiceRemaining) : "");
 
-  useEffect(() => {
-    if (!form.resident_id) return;
-    if (sortedUnpaidInvoices.length === 0) return;
-
-    const selectedStillValid = sortedUnpaidInvoices.some((invoice) => invoice.id === form.invoice_id);
-    if (selectedStillValid) return;
-
-    setForm((previous) => ({
-      ...previous,
-      invoice_id: sortedUnpaidInvoices[0].id,
-      amount_paid: "",
-    }));
-  }, [form.invoice_id, form.resident_id, sortedUnpaidInvoices]);
-
   const handleSubmit = (event) => {
     event.preventDefault();
     setError("");
 
-    if (!form.invoice_id) {
+    if (!selectedInvoiceId) {
       setError("Please select an invoice.");
       return;
     }
@@ -111,7 +103,7 @@ export function RecordPaymentModal({
 
     record(
       {
-        invoice_id: form.invoice_id,
+        invoice_id: selectedInvoiceId,
         resident_id: form.resident_id,
         amount_paid: amount,
         payment_method: form.payment_method,
@@ -164,7 +156,7 @@ export function RecordPaymentModal({
         {form.resident_id && (
           <FormField label="Invoice">
             <Select
-              value={form.invoice_id}
+              value={selectedInvoiceId}
               onChange={(event) =>
                 setForm({ ...form, invoice_id: event.target.value, amount_paid: "" })
               }
