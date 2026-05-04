@@ -157,12 +157,6 @@ export default function LoginPage() {
               Resident access is created by your HOA admin. Contact the admin if you still need portal credentials.
             </p>
 
-            {/* Demo box */}
-            <div className="mt-8 p-4 rounded-xl bg-primary-50 border border-primary-100/50">
-              <p className="text-xs font-semibold text-primary-700 mb-2">🔑 Demo credentials</p>
-              <p className="text-xs text-primary-600 mb-1">Email: <span className="font-mono bg-white/50 px-1 py-0.5 rounded">admin@demo.com</span></p>
-              <p className="text-xs text-primary-600">Password: <span className="font-mono bg-white/50 px-1 py-0.5 rounded">Demo1234!</span></p>
-            </div>
           </div>
         </div>
 
