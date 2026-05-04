@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { Button } from "../../components/ui/Button";
 import { Input, Label, FormField } from "../../components/ui/Form";
+import { LegalFooter } from "./LegalFooter";
 
 /** Abstract floating blobs for the right panel */
 function FloatingBg() {
@@ -161,9 +162,7 @@ export default function LoginPage() {
         </div>
 
         {/* Footer */}
-        <div className="p-8 text-center text-[11px] text-muted-foreground/80 leading-relaxed max-w-sm mx-auto">
-          By continuing, you agree to HOA-Connect's <a href="#" className="underline hover:text-foreground">Terms of Service</a> and <a href="#" className="underline hover:text-foreground">Privacy Policy</a>, and to receive periodic emails with updates.
-        </div>
+        <LegalFooter />
       </div>
 
       {/* ── Right panel – brand + floating bg ── */}
