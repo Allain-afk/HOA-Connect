@@ -6,6 +6,7 @@ import {
   Search,
   UserCog,
   Users,
+  Wrench,
 } from "lucide-react";
 
 export const ADMIN_NAV_ITEMS = [
@@ -36,6 +37,13 @@ export const ADMIN_NAV_ITEMS = [
     description: "Track posted collections and payment history",
     icon: CreditCard,
     to: "/admin/payments",
+  },
+  {
+    label: "Maintenance",
+    shortLabel: "Requests",
+    description: "Review and act on resident maintenance requests",
+    icon: Wrench,
+    to: "/admin/maintenance",
   },
   {
     label: "Visitor Logs",
@@ -95,6 +103,13 @@ export const ADMIN_COMMANDS = [
     icon: CreditCard,
     to: "/admin/payments",
     keywords: "payments ledger collections receipts",
+  },
+  {
+    label: "Open maintenance requests",
+    description: "Review pending repair tickets and resident asks",
+    icon: Wrench,
+    to: "/admin/maintenance",
+    keywords: "maintenance repair fix request ticket facility",
   },
   {
     label: "Search the workspace",

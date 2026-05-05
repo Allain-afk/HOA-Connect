@@ -166,6 +166,22 @@ function useCreateMaintenanceRequest() {
   });
 }
 
+function useResidentMaintenanceRequests(residentId) {
+  return useQuery({
+    queryKey: ["portal-maintenance", residentId],
+    enabled: !!residentId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("maintenance_requests")
+        .select("id, title, details, status, admin_response, admin_response_at, created_at, updated_at")
+        .eq("resident_id", residentId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 function useConfirmMockPortalPayment() {
   const qc = useQueryClient();
 
@@ -247,6 +263,7 @@ export default function ResidentPortal() {
   const { logout, profile } = useAuthStore();
   const { resident, invoices, notifications } = useResidentPortalData();
   const createMaintenanceRequest = useCreateMaintenanceRequest();
+  const myMaintenanceRequests = useResidentMaintenanceRequests(resident.data?.id);
   const confirmMockPortalPayment = useConfirmMockPortalPayment();
   const markNotificationRead = useMarkResidentNotificationRead();
 
@@ -898,8 +915,52 @@ export default function ResidentPortal() {
         open={isMaintenanceModalOpen}
         onClose={() => setIsMaintenanceModalOpen(false)}
         title="Request Maintenance"
-        size="md"
+        size="lg"
       >
+        {myMaintenanceRequests.data && myMaintenanceRequests.data.length > 0 && (
+          <div className="mb-5 pb-5 border-b border-slate-200">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2.5">
+              Your requests ({myMaintenanceRequests.data.length})
+            </p>
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {myMaintenanceRequests.data.map((r) => {
+                const statusMeta = {
+                  open:        { label: "Open",        cls: "bg-amber-100 text-amber-800 border-amber-200" },
+                  in_progress: { label: "In Progress", cls: "bg-blue-100 text-blue-800 border-blue-200" },
+                  resolved:    { label: "Resolved",    cls: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+                  cancelled:   { label: "Cancelled",   cls: "bg-slate-100 text-slate-600 border-slate-200" },
+                }[r.status] ?? { label: r.status, cls: "bg-slate-100 text-slate-600 border-slate-200" };
+                return (
+                  <div
+                    key={r.id}
+                    className="rounded-lg border border-slate-200 bg-white p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{r.title}</p>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusMeta.cls}`}>
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Submitted {new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    </p>
+                    {r.admin_response && (
+                      <div className="mt-2 rounded-md border border-blue-100 bg-blue-50/60 p-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">Admin response</p>
+                        <p className="text-xs text-slate-700 mt-1 whitespace-pre-wrap leading-relaxed">{r.admin_response}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-3">
+          {myMaintenanceRequests.data && myMaintenanceRequests.data.length > 0 ? "Submit a new request" : "Submit a request"}
+        </p>
+
         <form onSubmit={handleMaintenanceSubmit} className="space-y-4">
           <FormField label="Request title">
             <Input

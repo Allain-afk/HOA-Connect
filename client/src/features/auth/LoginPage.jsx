@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Building2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -117,9 +117,9 @@ export default function LoginPage() {
               <div className="space-y-1">
                 <div className="flex items-center justify-between mb-1.5">
                   <Label className="mb-0">Password</Label>
-                  <a href="#" className="hidden text-xs text-muted-foreground hover:text-primary transition-colors">
+                  <Link to="/forgot-password" className="text-xs text-muted-foreground hover:text-primary transition-colors">
                     Forgot password?
-                  </a>
+                  </Link>
                 </div>
                 <div className="relative">
                   <Input

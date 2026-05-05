@@ -3,6 +3,8 @@ import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import { useAuthStore } from "../store/authStore";
 import LandingPage from "../features/landing/LandingPage";
 import LoginPage from "../features/auth/LoginPage";
+import ForgotPasswordPage from "../features/auth/ForgotPasswordPage";
+import ResetPasswordPage from "../features/auth/ResetPasswordPage";
 import FinancialDashboard from "../features/dashboard/FinancialDashboard";
 import InvoiceList from "../features/invoicing/InvoiceList";
 import ResidentList from "../features/residents/ResidentList";
@@ -13,6 +15,7 @@ import MockPaymentScreen from "../features/mock-pay/MockPaymentScreen";
 import VisitorEntryForm from "../features/visitor/VisitorEntryForm";
 import AdminVisitorLogs from "../features/guardhouse/AdminVisitorLogs";
 import GuardManagementList from "../features/guardhouse/GuardManagementList";
+import AdminMaintenanceList from "../features/maintenance/AdminMaintenanceList";
 import GuardKioskView from "../features/guardhouse/GuardKioskView";
 import GuardLogsView from "../features/guardhouse/GuardLogsView";
 
@@ -30,6 +33,8 @@ const router = createBrowserRouter([
   { path: "/",       element: <RootRoute /> },
   { path: "/login",  element: <LoginPage /> },
   { path: "/signup", element: <Navigate to="/login" replace /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password",  element: <ResetPasswordPage /> },
 
   // Public mock payment portal (QR target — no auth required)
   { path: "/pay/:token", element: <MockPaymentScreen /> },
@@ -53,6 +58,10 @@ const router = createBrowserRouter([
   {
     path: "/admin/payments",
     element: <ProtectedRoute requiredRole="admin"><PaymentList /></ProtectedRoute>,
+  },
+  {
+    path: "/admin/maintenance",
+    element: <ProtectedRoute requiredRole="admin"><AdminMaintenanceList /></ProtectedRoute>,
   },
   {
     path: "/admin/visitor-logs",
