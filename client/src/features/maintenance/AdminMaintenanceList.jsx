@@ -114,8 +114,8 @@ function MaintenanceDetailModal({ request, open, onClose }) {
             {request.resident?.unit_number ? ` · Unit ${request.resident.unit_number}` : ""}
           </p>
           <div className="mt-1 text-xs text-muted-foreground space-y-0.5">
-            {request.resident?.contact_email && <p>{request.resident.contact_email}</p>}
-            {request.resident?.contact_phone && <p>{request.resident.contact_phone}</p>}
+            {request.resident?.email && <p>{request.resident.email}</p>}
+            {request.resident?.phone && <p>{request.resident.phone}</p>}
           </div>
         </div>
 
@@ -196,7 +196,7 @@ function MaintenanceDetailModal({ request, open, onClose }) {
 }
 
 export default function AdminMaintenanceList() {
-  const { data: requests, isLoading } = useAdminMaintenanceRequests();
+  const { data: requests, isLoading, error } = useAdminMaintenanceRequests();
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState(null);
 
@@ -260,6 +260,11 @@ export default function AdminMaintenanceList() {
                 {[...Array(4)].map((_, i) => (
                   <Skeleton key={i} className="h-14 w-full rounded-lg" />
                 ))}
+              </div>
+            ) : error ? (
+              <div className="m-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <p className="font-semibold">Could not load maintenance requests</p>
+                <p className="mt-1 text-xs">{error.message}</p>
               </div>
             ) : filtered.length === 0 ? (
               <EmptyState

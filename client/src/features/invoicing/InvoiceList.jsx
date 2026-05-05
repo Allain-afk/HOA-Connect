@@ -39,8 +39,7 @@ export default function InvoiceList() {
 
   const { data: invoicesResponse, isLoading, refetch } = useInvoices(filters);
   const invoices = invoicesResponse?.data;
-  const totalCount = invoicesResponse?.count ?? 0;
-  
+
   const { mutate: sendNotification, isPending: notifying } = useSendNotification();
   const { mutate: voidInvoice, isPending: voiding } = useVoidInvoice();
 
@@ -53,14 +52,6 @@ export default function InvoiceList() {
       l: new Date(2000, index).toLocaleString("en-PH", { month: "long" }),
     })),
   ];
-
-  const statusCounts = FILTER_STATUSES.reduce(
-    (accumulator, status) => {
-      accumulator[status] = (invoices ?? []).filter((invoice) => invoice.status === status).length;
-      return accumulator;
-    },
-    { all: totalCount }
-  );
 
   const setFilter = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -117,35 +108,6 @@ export default function InvoiceList() {
       actions={headerActions}
     >
       <div className="space-y-5">
-        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {[
-            { key: "all", label: "In View" },
-            { key: "pending", label: "Pending" },
-            { key: "overdue", label: "Overdue" },
-            { key: "partial", label: "Partial" },
-            { key: "paid", label: "Paid" },
-            { key: "void", label: "Void" },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setFilter("status", item.key === "all" ? "" : item.key)}
-              className={`rounded-[24px] border px-4 py-4 text-left transition-colors ${
-                filters.status === (item.key === "all" ? "" : item.key)
-                  ? "border-blue-200 bg-blue-50 shadow-sm"
-                  : "border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/60"
-              }`}
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                {item.label}
-              </p>
-              <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-                {statusCounts[item.key] ?? 0}
-              </p>
-            </button>
-          ))}
-        </div>
-
         <Card className="border-slate-200/80 shadow-sm">
           <CardContent className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">

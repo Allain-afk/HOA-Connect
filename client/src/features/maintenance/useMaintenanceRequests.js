@@ -16,8 +16,8 @@ const SELECT = `
     id,
     unit_number,
     owner_name,
-    contact_email,
-    contact_phone
+    email,
+    phone
   )
 `;
 

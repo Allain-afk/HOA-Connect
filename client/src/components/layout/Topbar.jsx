@@ -7,14 +7,13 @@ import {
   LogOut,
   Search,
 } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import { cn } from "../../lib/utils";
 import { useDashboardSummary } from "../../features/dashboard/useDashboard";
 import {
   ADMIN_COMMANDS,
   ADMIN_NAV_ITEMS,
-  isAdminNavActive,
 } from "./adminNavigation";
 
 function formatAlertCount(count) {
@@ -24,7 +23,6 @@ function formatAlertCount(count) {
 
 export function Topbar({ title, subtitle, actions }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const { profile, logout } = useAuthStore();
   const summary = useDashboardSummary();
   const [query, setQuery] = useState("");
@@ -326,26 +324,6 @@ export function Topbar({ title, subtitle, actions }) {
             </div>
           </div>
 
-          <nav className="hidden items-center gap-2 overflow-x-auto pb-1 lg:flex">
-            {ADMIN_NAV_ITEMS.map(({ label, shortLabel, icon, to }) => {
-              const active = isAdminNavActive(pathname, to);
-              return (
-                <Link
-                  key={to}
-                  to={to}
-                  className={cn(
-                    "group inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-all",
-                    active
-                      ? "border-blue-200 bg-blue-50 text-blue-700 shadow-sm"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                  )}
-                >
-                  {createElement(icon, { className: "h-4 w-4" })}
-                  <span>{shortLabel ?? label}</span>
-                </Link>
-              );
-            })}
-          </nav>
         </div>
       </div>
     </header>
