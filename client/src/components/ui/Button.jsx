@@ -63,8 +63,14 @@ export function Button({
       disabled={disabled || isLoading}
       {...props}
     >
-      {isLoading && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
-      <span className={cn(isLoading && "opacity-0")}>{children}</span>
+      {isLoading ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+          <span className="opacity-0">{children}</span>
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }

@@ -13,7 +13,7 @@ export function ProtectedRoute({ children, requiredRole, allowPasswordSetup = fa
     );
   }
 
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) return <Navigate to="/" replace />;
 
   if (requiredRole && profile?.role !== requiredRole) {
     if (profile?.role === "admin") return <Navigate to="/admin" replace />;

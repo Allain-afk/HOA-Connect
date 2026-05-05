@@ -1,5 +1,7 @@
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "../features/auth/ProtectedRoute";
+import { useAuthStore } from "../store/authStore";
+import LandingPage from "../features/landing/LandingPage";
 import LoginPage from "../features/auth/LoginPage";
 import FinancialDashboard from "../features/dashboard/FinancialDashboard";
 import InvoiceList from "../features/invoicing/InvoiceList";
@@ -14,8 +16,18 @@ import GuardManagementList from "../features/guardhouse/GuardManagementList";
 import GuardKioskView from "../features/guardhouse/GuardKioskView";
 import GuardLogsView from "../features/guardhouse/GuardLogsView";
 
+function RootRoute() {
+  const { session, profile } = useAuthStore();
+  if (session && profile) {
+    if (profile.role === "admin") return <Navigate to="/admin" replace />;
+    if (profile.role === "guard") return <Navigate to="/guardhouse" replace />;
+    if (profile.role === "resident") return <Navigate to="/portal" replace />;
+  }
+  return <LandingPage />;
+}
+
 const router = createBrowserRouter([
-  { path: "/",       element: <Navigate to="/login" replace /> },
+  { path: "/",       element: <RootRoute /> },
   { path: "/login",  element: <LoginPage /> },
   { path: "/signup", element: <Navigate to="/login" replace /> },
 

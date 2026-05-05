@@ -216,4 +216,51 @@
   .border-gradient {
     border-image: linear-gradient(135deg, #bfdbfe, #dbeafe) 1;
   }
+
+  /* ── Smooth scroll for anchor links ─── */
+  html { scroll-behavior: smooth; }
+
+  /* ── Marquee (right → left, infinite) ── */
+  @keyframes marquee-x {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+
+  .marquee {
+    position: relative;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+  }
+  .marquee-track {
+    width: max-content;
+    animation: marquee-x 45s linear infinite;
+    will-change: transform;
+  }
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+
+  /* ── Slow rotation for decorative shapes ── */
+  @keyframes spin-slow {
+    to { transform: rotate(360deg); }
+  }
+  .animate-spin-slow {
+    animation: spin-slow 28s linear infinite;
+  }
+  @keyframes spin-slow-rev {
+    to { transform: rotate(-360deg); }
+  }
+  .animate-spin-slow-rev {
+    animation: spin-slow-rev 36s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .marquee-track,
+    .animate-spin-slow,
+    .animate-spin-slow-rev {
+      animation: none;
+    }
+  }
 }
