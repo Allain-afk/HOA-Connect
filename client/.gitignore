@@ -32,3 +32,6 @@ dist-ssr
 # SQL queries
 supabase
 
+# Temp files
+*.tmp
+*.temp
