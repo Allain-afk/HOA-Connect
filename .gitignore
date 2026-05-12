@@ -29,9 +29,6 @@ dist-ssr
 .env.*.local
 
 
-# SQL queries
-supabase
-
 # Temp files
 *.tmp
 *.temp/
