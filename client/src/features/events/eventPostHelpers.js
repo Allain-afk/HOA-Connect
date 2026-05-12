@@ -37,6 +37,13 @@ export function cancelVerbFor(kind) {
   return kind === KIND_ANNOUNCEMENT ? "Retract" : "Cancel";
 }
 
+// Past-tense version for toast confirmations. Done as a separate helper to
+// avoid string-concat hacks at the call site (which yielded "Cancelld" /
+// "Retractd").
+export function cancelPastTenseFor(kind) {
+  return kind === KIND_ANNOUNCEMENT ? "Retracted" : "Cancelled";
+}
+
 // Combine a `YYYY-MM-DD` date string and `HH:MM` time string into an ISO
 // timestamp that Postgres TIMESTAMPTZ accepts. We deliberately store the
 // wall-clock value as-if-UTC (no timezone conversion): HOA events happen at

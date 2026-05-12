@@ -31,6 +31,7 @@ import {
   STATUS_PILL_CLASSES,
   formatPostWhen,
   cancelVerbFor,
+  cancelPastTenseFor,
 } from "./eventPostHelpers";
 import { PostFormModal } from "./PostFormModal";
 
@@ -106,7 +107,9 @@ export default function AdminPostsList() {
     posts.forEach((p) => {
       c.kind.all += 1;
       c.kind[p.kind] = (c.kind[p.kind] ?? 0) + 1;
-      c.status.all += 1;
+      // counts.status.all reflects what's visible under the "All" status tab,
+      // which hides archived to match the `filtered` rule.
+      if (p.status !== STATUS_ARCHIVED) c.status.all += 1;
       c.status[p.status] = (c.status[p.status] ?? 0) + 1;
     });
     return c;
@@ -117,7 +120,7 @@ export default function AdminPostsList() {
       await update.mutateAsync({ id: post.id, patch: { kind: post.kind, status: nextStatus } });
       toast.success(
         nextStatus === STATUS_CANCELLED
-          ? `${cancelVerbFor(post.kind)}d`
+          ? cancelPastTenseFor(post.kind)
           : nextStatus === STATUS_ARCHIVED
             ? "Archived"
             : "Reactivated"
@@ -222,8 +225,12 @@ export default function AdminPostsList() {
             <CardContent className="p-0">
               <EmptyState
                 icon={Megaphone}
-                title="Nothing posted yet"
-                description='Click "New Post" to add an event or announcement.'
+                title={kindFilter === "all" && statusFilter === "all" ? "Nothing posted yet" : "No matches"}
+                description={
+                  kindFilter === "all" && statusFilter === "all"
+                    ? 'Click "New Post" to add an event or announcement.'
+                    : "No posts match the current filters."
+                }
               />
             </CardContent>
           </Card>
@@ -329,6 +336,7 @@ function PostKebab({ post, onArchive, onDelete }) {
           variant="ghost"
           className="h-7 w-7 p-0 text-muted-foreground hover:bg-slate-100"
           title="More actions"
+          aria-label="More actions"
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
@@ -339,7 +347,7 @@ function PostKebab({ post, onArchive, onDelete }) {
           sideOffset={6}
           className="z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
         >
-          {post.status !== "archived" && (
+          {post.status !== STATUS_ARCHIVED && (
             <DropdownMenu.Item
               onSelect={onArchive}
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 outline-none transition-colors hover:bg-slate-50 focus:bg-slate-50"
