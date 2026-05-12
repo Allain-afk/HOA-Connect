@@ -73,10 +73,10 @@ export function useCreatePost() {
 
 export function useUpdatePost() {
   const qc = useQueryClient();
-  const hoaId = useAuthStore((s) => s.profile?.hoa_id);
   return useMutation({
     mutationFn: async ({ id, patch }) => {
-      const payload = normalizeInput(patch, hoaId, { partial: true });
+      // normalizeInput ignores hoaId when partial:true, so pass null.
+      const payload = normalizeInput(patch, null, { partial: true });
       const { data, error } = await supabase
         .from("community_events")
         .update(payload)
