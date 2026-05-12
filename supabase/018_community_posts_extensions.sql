@@ -11,6 +11,8 @@ ALTER TABLE community_events
 -- Existing rows are events; the DEFAULT covers them — no backfill needed.
 
 -- 2. Announcements have no date — make event_start nullable.
+--    DROP NOT NULL is idempotent in Postgres — succeeds even if already nullable,
+--    so no IF guard is needed.
 ALTER TABLE community_events
   ALTER COLUMN event_start DROP NOT NULL;
 
