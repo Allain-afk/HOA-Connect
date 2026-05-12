@@ -69,7 +69,7 @@ export function GuardShell({ title, subtitle, actions, children }) {
                     <DropdownMenu.Content
                       sideOffset={12}
                       align="end"
-                      className="z-50 w-72 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
+                      className="z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
                     >
                       <div className="border-b border-slate-100 px-5 py-4">
                         <p className="text-sm font-semibold text-slate-900">

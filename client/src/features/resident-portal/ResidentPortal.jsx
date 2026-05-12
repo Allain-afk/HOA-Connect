@@ -79,7 +79,7 @@ function MockQrCode({ value, placeholder }) {
 
   if (!value || !dataUrl) {
     return (
-      <div className="flex h-52 w-52 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-400">
+      <div className="flex h-40 w-40 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-400 sm:h-52 sm:w-52">
         {placeholder ?? "Select a provider to generate QR"}
       </div>
     );
@@ -89,7 +89,7 @@ function MockQrCode({ value, placeholder }) {
     <img
       src={dataUrl}
       alt="Scan to pay"
-      className="h-52 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-inner"
+      className="h-40 w-40 rounded-xl border border-slate-200 bg-white p-2 shadow-inner sm:h-52 sm:w-52"
     />
   );
 }
@@ -922,7 +922,7 @@ export default function ResidentPortal() {
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2.5">
               Your requests ({myMaintenanceRequests.data.length})
             </p>
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[50vh] sm:max-h-64 overflow-y-auto pr-1">
               {myMaintenanceRequests.data.map((r) => {
                 const statusMeta = {
                   open:        { label: "Open",        cls: "bg-amber-100 text-amber-800 border-amber-200" },

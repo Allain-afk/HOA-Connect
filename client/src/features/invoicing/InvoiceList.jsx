@@ -118,8 +118,8 @@ export default function InvoiceList() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} className="w-36">
+              <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+                <Select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} className="w-full sm:w-36">
                   <option value="">All statuses</option>
                   {FILTER_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -127,14 +127,14 @@ export default function InvoiceList() {
                     </option>
                   ))}
                 </Select>
-                <Select value={filters.month} onChange={(event) => setFilter("month", event.target.value)} className="w-40">
+                <Select value={filters.month} onChange={(event) => setFilter("month", event.target.value)} className="w-full sm:w-40">
                   {months.map((month) => (
                     <option key={month.v} value={month.v}>
                       {month.l}
                     </option>
                   ))}
                 </Select>
-                <Select value={filters.year} onChange={(event) => setFilter("year", event.target.value)} className="w-32">
+                <Select value={filters.year} onChange={(event) => setFilter("year", event.target.value)} className="w-full sm:w-32">
                   <option value="">All years</option>
                   {years.map((year) => (
                     <option key={year} value={year}>
@@ -142,7 +142,7 @@ export default function InvoiceList() {
                     </option>
                   ))}
                 </Select>
-                <Button variant="ghost" size="sm" onClick={() => setSearchParams({}, { replace: true })}>
+                <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setSearchParams({}, { replace: true })}>
                   Clear
                 </Button>
               </div>
@@ -164,12 +164,12 @@ export default function InvoiceList() {
                   <TableRow>
                     <TableHead>Unit</TableHead>
                     <TableHead>Owner</TableHead>
-                    <TableHead>Period</TableHead>
+                    <TableHead className="hidden md:table-cell">Period</TableHead>
                     <TableHead>Amount Due</TableHead>
-                    <TableHead>Penalty</TableHead>
-                    <TableHead>Due Date</TableHead>
+                    <TableHead className="hidden lg:table-cell">Penalty</TableHead>
+                    <TableHead className="hidden md:table-cell">Due Date</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Notified</TableHead>
+                    <TableHead className="hidden xl:table-cell">Notified</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -195,20 +195,20 @@ export default function InvoiceList() {
                         <TableRow key={invoice.id}>
                           <TableCell className="font-mono font-medium">{invoice.residents?.unit_number}</TableCell>
                           <TableCell>{invoice.residents?.owner_name}</TableCell>
-                          <TableCell className="text-muted-foreground">{invoice.period_label}</TableCell>
+                          <TableCell className="hidden text-muted-foreground md:table-cell">{invoice.period_label}</TableCell>
                           <TableCell className="font-semibold">{formatPHP(invoice.amount_due)}</TableCell>
-                          <TableCell>
+                          <TableCell className="hidden lg:table-cell">
                             {invoice.penalty_amount > 0 ? (
                               <span className="text-red-500">+{formatPHP(invoice.penalty_amount)}</span>
                             ) : (
                               <span className="text-muted-foreground">-</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-muted-foreground">{formatDate(invoice.due_date)}</TableCell>
+                          <TableCell className="hidden text-muted-foreground md:table-cell">{formatDate(invoice.due_date)}</TableCell>
                           <TableCell>
                             <Badge status={invoice.status} />
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
+                          <TableCell className="hidden text-xs text-muted-foreground xl:table-cell">
                             {invoice.notified_at ? formatDate(invoice.notified_at) : "-"}
                           </TableCell>
                           <TableCell className="py-4 text-right">
@@ -217,6 +217,7 @@ export default function InvoiceList() {
                                 <Button
                                   variant="blue-soft"
                                   size="sm"
+                                  title="Collect payment"
                                   onClick={() =>
                                     setPaymentTarget({
                                       residentId: invoice.resident_id,
@@ -225,40 +226,43 @@ export default function InvoiceList() {
                                   }
                                 >
                                   <Coins className="h-3.5 w-3.5" />
-                                  Collect
+                                  <span className="hidden sm:inline">Collect</span>
                                 </Button>
                               )}
                               {canCollect && invoice.payment_token && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  title="Copy pay link"
                                   onClick={() => handleCopyPayLink(invoice)}
                                 >
                                   <Link2 className="h-3.5 w-3.5" />
-                                  Pay link
+                                  <span className="hidden sm:inline">Pay link</span>
                                 </Button>
                               )}
                               {canNotify && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  title="Send notification"
                                   onClick={() => handleNotify(invoice)}
                                   disabled={isNotifying}
                                 >
                                   <Bell className="h-3.5 w-3.5" />
-                                  {isNotifying ? "Sending..." : "Notify"}
+                                  <span className="hidden sm:inline">{isNotifying ? "Sending..." : "Notify"}</span>
                                 </Button>
                               )}
                               {canVoid && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  title="Delete invoice"
                                   className="text-red-600 hover:bg-red-50 hover:text-red-700"
                                   onClick={() => handleVoid(invoice)}
                                   disabled={isVoiding}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
-                                  {isVoiding ? "Deleting..." : "Delete"}
+                                  <span className="hidden sm:inline">{isVoiding ? "Deleting..." : "Delete"}</span>
                                 </Button>
                               )}
                               {!canCollect && !canNotify && !canVoid && (

@@ -60,12 +60,12 @@ export default function PaymentList() {
                   <TableRow>
                     <TableHead>Unit</TableHead>
                     <TableHead>Owner</TableHead>
-                    <TableHead>Period</TableHead>
+                    <TableHead className="hidden md:table-cell">Period</TableHead>
                     <TableHead>Amount Paid</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Recorded By</TableHead>
+                    <TableHead className="hidden sm:table-cell">Method</TableHead>
+                    <TableHead className="hidden lg:table-cell">Reference</TableHead>
+                    <TableHead className="hidden md:table-cell">Date</TableHead>
+                    <TableHead className="hidden xl:table-cell">Recorded By</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -83,16 +83,16 @@ export default function PaymentList() {
                       <TableRow key={payment.id}>
                         <TableCell className="font-mono font-medium">{payment.residents?.unit_number}</TableCell>
                         <TableCell>{payment.residents?.owner_name}</TableCell>
-                        <TableCell className="text-muted-foreground">{payment.invoices?.period_label}</TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">{payment.invoices?.period_label}</TableCell>
                         <TableCell className="font-semibold text-emerald-600">{formatPHP(payment.amount_paid)}</TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                             {PAYMENT_METHOD_LABELS[payment.payment_method] ?? payment.payment_method}
                           </span>
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">{payment.reference_no ?? "-"}</TableCell>
-                        <TableCell className="text-muted-foreground">{formatDate(payment.paid_at)}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{payment.recorded_by}</TableCell>
+                        <TableCell className="hidden font-mono text-xs text-muted-foreground lg:table-cell">{payment.reference_no ?? "-"}</TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">{formatDate(payment.paid_at)}</TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground xl:table-cell">{payment.recorded_by}</TableCell>
                       </TableRow>
                     ))
                   )}
