@@ -178,15 +178,15 @@ export default function GuardKioskView() {
                             {denied ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="text-sm font-semibold text-slate-900 truncate">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="min-w-0 truncate text-sm font-semibold text-slate-900">
                                 {row.visitor_name}
                               </p>
-                              <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                              <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-muted-foreground tabular-nums">
                                 {formatTime(row.entered_at)}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            <p className="mt-0.5 break-words text-[11px] text-muted-foreground">
                               <Badge variant="outline" className="text-[9px] mr-1 align-middle">
                                 {PURPOSE_LABEL[row.purpose] ?? row.purpose}
                               </Badge>

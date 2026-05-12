@@ -150,7 +150,147 @@ export default function InvoiceList() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        {/* ── MOBILE: card list ─────────────────────────────────────── */}
+        <div className="space-y-3 sm:hidden">
+          {isLoading ? (
+            [...Array(4)].map((_, index) => (
+              <Skeleton key={index} className="h-32 w-full rounded-2xl" />
+            ))
+          ) : (invoices ?? []).length === 0 ? (
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardContent className="p-0">
+                <EmptyState
+                  title="No invoices found"
+                  description='Use "Generate Invoices" to create a billing run.'
+                />
+              </CardContent>
+            </Card>
+          ) : (
+            (invoices ?? []).map((invoice) => {
+              const canCollect = ["pending", "overdue", "partial"].includes(invoice.status);
+              const canNotify = ["pending", "overdue", "partial"].includes(invoice.status);
+              const canVoid = ["pending", "overdue", "partial"].includes(invoice.status);
+              const isNotifying = rowAction?.id === invoice.id && rowAction?.type === "notify" && notifying;
+              const isVoiding = rowAction?.id === invoice.id && rowAction?.type === "void" && voiding;
+              const hasActions = canCollect || canNotify || canVoid;
+
+              return (
+                <Card key={invoice.id} className="overflow-hidden border-slate-200/80 shadow-sm">
+                  <CardContent className="space-y-3 p-4">
+                    {/* Header: unit + owner + status */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-mono text-sm font-semibold text-foreground">
+                          Unit {invoice.residents?.unit_number}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {invoice.residents?.owner_name}
+                        </p>
+                      </div>
+                      <Badge status={invoice.status} />
+                    </div>
+
+                    {/* Amount + dates */}
+                    <div className="space-y-1 border-t border-slate-100 pt-3 text-xs">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                          Amount due
+                        </span>
+                        <span className="text-base font-semibold text-foreground">
+                          {formatPHP(invoice.amount_due)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                          Period
+                        </span>
+                        <span className="text-foreground">{invoice.period_label}</span>
+                      </div>
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                          Due
+                        </span>
+                        <span className="text-foreground">{formatDate(invoice.due_date)}</span>
+                      </div>
+                      {invoice.penalty_amount > 0 && (
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            Penalty
+                          </span>
+                          <span className="font-semibold text-red-500">+{formatPHP(invoice.penalty_amount)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    {hasActions ? (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                        {canCollect && (
+                          <Button
+                            variant="blue-soft"
+                            size="sm"
+                            className="h-8 flex-1"
+                            onClick={() =>
+                              setPaymentTarget({
+                                residentId: invoice.resident_id,
+                                invoiceId: invoice.id,
+                              })
+                            }
+                          >
+                            <Coins className="h-3.5 w-3.5" />
+                            Collect
+                          </Button>
+                        )}
+                        {canCollect && invoice.payment_token && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-8 shrink-0 p-0"
+                            title="Copy pay link"
+                            onClick={() => handleCopyPayLink(invoice)}
+                          >
+                            <Link2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canNotify && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-8 shrink-0 p-0"
+                            title={isNotifying ? "Sending notification…" : "Send notification"}
+                            onClick={() => handleNotify(invoice)}
+                            disabled={isNotifying}
+                          >
+                            <Bell className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canVoid && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-8 shrink-0 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title={isVoiding ? "Deleting…" : "Delete invoice"}
+                            onClick={() => handleVoid(invoice)}
+                            disabled={isVoiding}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="border-t border-slate-100 pt-3 text-center text-xs font-medium text-slate-400">
+                        Closed
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
+
+        {/* ── TABLET / DESKTOP: table ───────────────────────────────── */}
+        <Card className="hidden overflow-hidden border-slate-200/80 shadow-sm sm:block">
           <CardContent className="p-0">
             {isLoading ? (
               <div className="space-y-3 p-5">
@@ -226,7 +366,7 @@ export default function InvoiceList() {
                                   }
                                 >
                                   <Coins className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">Collect</span>
+                                  Collect
                                 </Button>
                               )}
                               {canCollect && invoice.payment_token && (
@@ -237,7 +377,7 @@ export default function InvoiceList() {
                                   onClick={() => handleCopyPayLink(invoice)}
                                 >
                                   <Link2 className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">Pay link</span>
+                                  Pay link
                                 </Button>
                               )}
                               {canNotify && (
@@ -249,7 +389,7 @@ export default function InvoiceList() {
                                   disabled={isNotifying}
                                 >
                                   <Bell className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">{isNotifying ? "Sending..." : "Notify"}</span>
+                                  {isNotifying ? "Sending..." : "Notify"}
                                 </Button>
                               )}
                               {canVoid && (
@@ -262,7 +402,7 @@ export default function InvoiceList() {
                                   disabled={isVoiding}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">{isVoiding ? "Deleting..." : "Delete"}</span>
+                                  {isVoiding ? "Deleting..." : "Delete"}
                                 </Button>
                               )}
                               {!canCollect && !canNotify && !canVoid && (

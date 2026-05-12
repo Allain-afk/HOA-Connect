@@ -39,7 +39,7 @@ export function TableHead({ className, children, ...props }) {
   return (
     <th
       className={cn(
-        "h-10 px-4 text-left align-middle font-medium text-muted-foreground text-xs uppercase tracking-wider",
+        "h-10 px-3 text-left align-middle font-medium text-muted-foreground text-xs uppercase tracking-wider sm:px-4",
         className
       )}
       {...props}
@@ -51,7 +51,7 @@ export function TableHead({ className, children, ...props }) {
 
 export function TableCell({ className, children, ...props }) {
   return (
-    <td className={cn("px-4 py-3 align-middle", className)} {...props}>
+    <td className={cn("px-3 py-3 align-middle sm:px-4", className)} {...props}>
       {children}
     </td>
   );

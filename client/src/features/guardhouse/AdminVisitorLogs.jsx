@@ -202,28 +202,46 @@ export default function AdminVisitorLogs() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Time</TableHead>
+                    <TableHead className="hidden whitespace-nowrap md:table-cell">Time</TableHead>
                     <TableHead>Visitor</TableHead>
-                    <TableHead>Purpose</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Pass</TableHead>
-                    <TableHead>Plate</TableHead>
+                    <TableHead className="hidden lg:table-cell">Purpose</TableHead>
+                    <TableHead className="hidden sm:table-cell">Unit</TableHead>
+                    <TableHead className="hidden xl:table-cell">Pass</TableHead>
+                    <TableHead className="hidden lg:table-cell">Plate</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredLogs.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground md:table-cell">
                         {formatDateTime(row.entered_at)}
                       </TableCell>
-                      <TableCell className="font-medium">{row.visitor_name}</TableCell>
-                      <TableCell className="text-sm">{PURPOSE_LABEL[row.purpose] ?? row.purpose}</TableCell>
-                      <TableCell className="font-mono">{row.unit_number}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="font-medium">
+                        <div className="min-w-0">
+                          <p className="truncate">{row.visitor_name}</p>
+                          {/* Mobile-only inline metadata */}
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground sm:hidden">
+                            <span className="font-mono">{row.unit_number}</span>
+                            <span>·</span>
+                            <span>{PURPOSE_LABEL[row.purpose] ?? row.purpose}</span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">
+                            {formatDateTime(row.entered_at)}
+                          </p>
+                          {row.vehicle_plate && (
+                            <p className="font-mono text-[11px] text-muted-foreground lg:hidden">
+                              {row.vehicle_plate}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden text-sm lg:table-cell">{PURPOSE_LABEL[row.purpose] ?? row.purpose}</TableCell>
+                      <TableCell className="hidden font-mono sm:table-cell">{row.unit_number}</TableCell>
+                      <TableCell className="hidden text-sm text-muted-foreground xl:table-cell">
                         {row.visitor_passes?.label ?? "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-sm">{row.vehicle_plate ?? "—"}</TableCell>
+                      <TableCell className="hidden font-mono text-sm lg:table-cell">{row.vehicle_plate ?? "—"}</TableCell>
                       <TableCell><StatusBadge status={row.pass_status_at_entry} /></TableCell>
                     </TableRow>
                   ))}

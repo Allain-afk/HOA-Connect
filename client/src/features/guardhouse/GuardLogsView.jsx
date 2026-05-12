@@ -156,7 +156,7 @@ export default function GuardLogsView() {
                     <li
                       key={row.id}
                       className={
-                        "px-5 py-4 flex items-start gap-4 transition-colors duration-700 " +
+                        "flex items-start gap-3 px-4 py-3 transition-colors duration-700 sm:gap-4 sm:px-5 sm:py-4 " +
                         (isNew ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-slate-50/50")
                       }
                     >
@@ -171,22 +171,26 @@ export default function GuardLogsView() {
                         {denied ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-slate-900 truncate">{row.visitor_name}</p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="min-w-0 max-w-full truncate font-semibold text-slate-900">{row.visitor_name}</p>
                           <Badge variant="outline" className="text-[10px]">
                             {PURPOSE_LABEL[row.purpose] ?? row.purpose}
                           </Badge>
                           <StatusPill status={row.pass_status_at_entry} />
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 break-words text-xs text-muted-foreground">
                           Unit <span className="font-mono font-medium text-slate-700">{row.unit_number}</span>
                           {row.vehicle_plate && (
                             <> · Plate <span className="font-mono text-slate-700">{row.vehicle_plate}</span></>
                           )}
                           {row.phone && <> · {row.phone}</>}
                         </p>
+                        {/* Mobile-only timestamp inline (the right column is hidden on phones) */}
+                        <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-500 sm:hidden">
+                          {formatTime(row.entered_at)} · {formatDate(row.entered_at)}
+                        </p>
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="hidden shrink-0 text-right sm:block">
                         <p className="font-mono text-sm font-medium text-slate-700 tabular-nums">
                           {formatTime(row.entered_at)}
                         </p>

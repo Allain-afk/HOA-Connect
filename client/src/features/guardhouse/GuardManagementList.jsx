@@ -72,8 +72,8 @@ export default function GuardManagementList() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Guard</TableHead>
-                  <TableHead>Provisioned</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Provisioned</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -81,15 +81,28 @@ export default function GuardManagementList() {
                 {guards.map((guard) => (
                   <TableRow key={guard.user_id}>
                     <TableCell>
-                      <div className="font-medium text-slate-900">{guard.display_name}</div>
-                      <div className="text-xs text-muted-foreground font-mono">
-                        {guard.user_id.slice(0, 8)}…
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-slate-900">{guard.display_name}</div>
+                        <div className="font-mono text-xs text-muted-foreground">
+                          {guard.user_id.slice(0, 8)}…
+                        </div>
+                        {/* Mobile-only inline status + provisioned */}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
+                          {guard.status === "active" ? (
+                            <Badge variant="default">Active</Badge>
+                          ) : (
+                            <Badge variant="secondary">Inactive</Badge>
+                          )}
+                          <span className="text-[11px] text-muted-foreground md:hidden">
+                            {formatDateTime(guard.created_at)}
+                          </span>
+                        </div>
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground md:table-cell">
                       {formatDateTime(guard.created_at)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       {guard.status === "active" ? (
                         <Badge variant="default">Active</Badge>
                       ) : (
@@ -102,12 +115,13 @@ export default function GuardManagementList() {
                         size="sm"
                         onClick={() => handleToggle(guard)}
                         disabled={isToggling}
+                        title={guard.status === "active" ? "Deactivate" : "Reactivate"}
                         className={guard.status === "active" ? "text-amber-700 hover:bg-amber-50" : ""}
                       >
                         {guard.status === "active" ? (
-                          <><PowerOff className="h-3.5 w-3.5" /> Deactivate</>
+                          <><PowerOff className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Deactivate</span></>
                         ) : (
-                          <><Power className="h-3.5 w-3.5" /> Reactivate</>
+                          <><Power className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reactivate</span></>
                         )}
                       </Button>
                     </TableCell>

@@ -280,11 +280,11 @@ export default function AdminMaintenanceList() {
               <Table>
                 <TableHeader className="bg-primary-50/50">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-6 font-semibold text-primary-800">Request</TableHead>
-                    <TableHead className="font-semibold text-primary-800">Resident</TableHead>
-                    <TableHead className="font-semibold text-primary-800">Submitted</TableHead>
-                    <TableHead className="font-semibold text-primary-800">Status</TableHead>
-                    <TableHead className="pr-6 text-right font-semibold text-primary-800">Action</TableHead>
+                    <TableHead className="pl-4 font-semibold text-primary-800 sm:pl-6">Request</TableHead>
+                    <TableHead className="hidden font-semibold text-primary-800 sm:table-cell">Resident</TableHead>
+                    <TableHead className="hidden font-semibold text-primary-800 lg:table-cell">Submitted</TableHead>
+                    <TableHead className="hidden font-semibold text-primary-800 md:table-cell">Status</TableHead>
+                    <TableHead className="pr-4 text-right font-semibold text-primary-800 sm:pr-6">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -294,11 +294,27 @@ export default function AdminMaintenanceList() {
                       className="cursor-pointer"
                       onClick={() => setSelectedId(r.id)}
                     >
-                      <TableCell className="pl-6">
-                        <div>
-                          <p className="font-medium text-foreground">{r.title}</p>
+                      <TableCell className="pl-4 sm:pl-6">
+                        <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2 md:block">
+                            <p className="truncate font-medium text-foreground">{r.title}</p>
+                            <div className="md:hidden">
+                              <StatusBadge status={r.status} />
+                            </div>
+                          </div>
                           <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5 max-w-md">
                             {r.details}
+                          </p>
+                          {/* Mobile-only inline resident + date */}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:hidden">
+                            <p className="text-[11px] font-medium text-foreground">
+                              {r.resident?.owner_name ?? "—"}
+                              {r.resident?.unit_number ? ` · Unit ${r.resident.unit_number}` : ""}
+                            </p>
+                          </div>
+                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground lg:hidden">
+                            <Clock className="h-3 w-3" />
+                            {formatDate(r.created_at)}
                           </p>
                           {r.admin_response && (
                             <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-primary-700">
@@ -308,22 +324,22 @@ export default function AdminMaintenanceList() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <p className="text-sm text-foreground">{r.resident?.owner_name ?? "—"}</p>
                         <p className="text-xs text-muted-foreground">
                           {r.resident?.unit_number ? `Unit ${r.resident.unit_number}` : ""}
                         </p>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden lg:table-cell">
                         <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
                           <Clock className="h-3 w-3" />
                           {formatDate(r.created_at)}
                         </p>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <StatusBadge status={r.status} />
                       </TableCell>
-                      <TableCell className="pr-6 text-right">
+                      <TableCell className="pr-4 text-right sm:pr-6">
                         <Button
                           size="sm"
                           variant="outline"

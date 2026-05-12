@@ -53,30 +53,30 @@ const KPI_CONFIG = [
 
 export function KpiCards({ data, loading }) {
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
       {KPI_CONFIG.map(({ key, label, icon, accent, iconWrapper, valueClass, format, to, cta }) => (
         <Link
           key={key}
           to={to}
-          className="group relative overflow-hidden rounded-[32px] border border-slate-50 bg-white p-8 shadow-[0_12px_40px_rgba(37,99,235,0.04)] transition-transform duration-300 hover:-translate-y-1"
+          className="group relative overflow-hidden rounded-2xl border border-slate-50 bg-white p-4 shadow-[0_12px_40px_rgba(37,99,235,0.04)] transition-transform duration-300 hover:-translate-y-1 sm:rounded-3xl sm:p-6 lg:rounded-[32px] lg:p-8"
         >
           <div className={`absolute right-0 top-0 h-32 w-32 rounded-full ${accent} -mr-16 -mt-16 transition-transform duration-500 group-hover:scale-125`} />
 
           <div className="relative z-10">
-            <div className={`mb-6 flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm ${iconWrapper}`}>
-              {createElement(icon, { className: "h-5 w-5" })}
+            <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-xl shadow-sm sm:mb-5 sm:h-11 sm:w-11 sm:rounded-2xl lg:mb-6 lg:h-12 lg:w-12 ${iconWrapper}`}>
+              {createElement(icon, { className: "h-4 w-4 sm:h-5 sm:w-5" })}
             </div>
-            <p className="mb-1 text-sm font-medium text-slate-500">{label}</p>
+            <p className="mb-1 text-[11px] font-medium leading-tight text-slate-500 sm:text-sm">{label}</p>
             {loading ? (
-              <Skeleton className="mt-2 h-10 w-24" />
+              <Skeleton className="mt-2 h-7 w-20 sm:h-9 sm:w-24 lg:h-10" />
             ) : (
-              <h4 className={`text-4xl font-extrabold tracking-tighter ${valueClass}`}>
+              <h4 className={`text-xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl lg:tracking-tighter ${valueClass}`}>
                 {format(data?.[key])}
               </h4>
             )}
-            <div className="mt-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 transition-colors group-hover:text-blue-600">
-              <span>{cta}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+            <div className="mt-3 hidden items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 transition-colors group-hover:text-blue-600 sm:flex sm:mt-4 lg:mt-5 sm:text-xs">
+              <span className="truncate">{cta}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </div>
           </div>
         </Link>
