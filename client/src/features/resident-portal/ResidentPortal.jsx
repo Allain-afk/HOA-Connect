@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BellRing,
   Building2,
+  Calendar,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -12,6 +13,7 @@ import {
   Handshake,
   Loader2,
   LogOut,
+  Megaphone,
   Receipt,
   ShieldCheck,
   Wrench,
@@ -26,6 +28,8 @@ import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { PAYMENT_METHOD_LABELS, formatPHP, formatDate } from "../../lib/formatters";
 import { useResidentPortalRealtime } from "../realtime/useHoaRealtime";
+import { usePortalCommunityPosts } from "../events/useCommunityPosts";
+import { KIND_EVENT, KIND_ANNOUNCEMENT, STATUS_ACTIVE } from "../events/eventPostHelpers";
 
 const ONLINE_PAYMENT_PROVIDERS = [
   {
@@ -282,22 +286,7 @@ export default function ResidentPortal() {
   const [maintenanceSuccess, setMaintenanceSuccess] = useState("");
   const [dismissedNotificationIds, setDismissedNotificationIds] = useState([]);
 
-  const events = useQuery({
-    queryKey: ["portal-events", resident.data?.hoa_id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("community_events")
-        .select("id, title, description, location, event_start, event_end, status")
-        .eq("hoa_id", resident.data.hoa_id)
-        .eq("status", "active")
-        .order("event_start", { ascending: true })
-        .limit(20);
-
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: !!resident.data?.hoa_id && isEventsModalOpen,
-  });
+  const events = usePortalCommunityPosts(resident.data?.hoa_id, isEventsModalOpen);
 
   useResidentPortalRealtime(profile?.id, resident.data?.id);
 
@@ -369,7 +358,18 @@ export default function ResidentPortal() {
   const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
   const payUrl = buildPayLink(payableInvoice?.payment_token);
 
-  const upcomingEvents = events.data ?? [];
+  const portalPosts = useMemo(() => events.data ?? [], [events.data]);
+  const announcements = useMemo(() => {
+    return portalPosts
+      .filter((p) => p.kind === KIND_ANNOUNCEMENT && p.status === STATUS_ACTIVE)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }, [portalPosts]);
+  const upcomingEvents = useMemo(() => {
+    const now = new Date();
+    return portalPosts
+      .filter((p) => p.kind === KIND_EVENT && p.status === STATUS_ACTIVE && p.event_start && new Date(p.event_start) >= now)
+      .sort((a, b) => new Date(a.event_start) - new Date(b.event_start));
+  }, [portalPosts]);
   const unreadNotifications = useMemo(() => notifications.data ?? [], [notifications.data]);
   const activeNotification = useMemo(
     () =>
@@ -776,8 +776,8 @@ export default function ResidentPortal() {
                   <CalendarDays className="h-5 w-5 text-slate-400 sm:h-6 sm:w-6" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="truncate text-base font-bold text-slate-900 sm:text-lg">Community Events</h4>
-                  <p className="text-xs font-medium text-slate-500">Board meetings & gatherings</p>
+                  <h4 className="truncate text-base font-bold text-slate-900 sm:text-lg">Events & Announcements</h4>
+                  <p className="text-xs font-medium text-slate-500">Latest community news & dates</p>
                 </div>
               </div>
               <Button
@@ -786,7 +786,7 @@ export default function ResidentPortal() {
                 className="h-10 w-full rounded-xl font-bold sm:h-11"
                 onClick={() => setIsEventsModalOpen(true)}
               >
-                View Upcoming Events
+                View Events & News
               </Button>
             </div>
           </section>
@@ -1031,36 +1031,78 @@ export default function ResidentPortal() {
         </form>
       </Modal>
 
-      <Modal open={isEventsModalOpen} onClose={() => setIsEventsModalOpen(false)} title="Community Events" size="md">
-        <div className="space-y-3">
+      <Modal open={isEventsModalOpen} onClose={() => setIsEventsModalOpen(false)} title="Events & Announcements" size="md">
+        <div className="space-y-5">
           {events.isLoading ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-600">
-              Loading upcoming events...
+              Loading posts…
             </div>
           ) : events.error ? (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-4 text-sm text-red-700">
-              {events.error.message ?? "Could not load community events."}
+              {events.error.message ?? "Could not load posts."}
             </div>
-          ) : upcomingEvents.length === 0 ? (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-600">
-              No upcoming community events are posted yet.
+          ) : announcements.length === 0 && upcomingEvents.length === 0 ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-6 text-center text-sm text-slate-600">
+              Nothing posted right now.
             </div>
           ) : (
-            upcomingEvents.map((eventItem) => (
-              <div key={eventItem.id} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                <p className="text-sm font-bold text-slate-900">{eventItem.title}</p>
-                <p className="mt-1 text-xs font-medium text-slate-500">
-                  {formatDateTime(eventItem.event_start)}
-                  {eventItem.event_end ? ` - ${formatDateTime(eventItem.event_end)}` : ""}
+            <>
+              <section>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">
+                  <Megaphone className="h-3 w-3" />
+                  Announcements
                 </p>
-                {eventItem.location && (
-                  <p className="mt-1 text-xs font-medium text-blue-700">Location: {eventItem.location}</p>
+                {announcements.length === 0 ? (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
+                    No announcements right now.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {announcements.map((post) => (
+                      <div key={post.id} className="rounded-xl border border-amber-100 bg-amber-50/40 px-4 py-3">
+                        <p className="text-sm font-bold text-slate-900">{post.title}</p>
+                        <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          posted {formatDateTime(post.created_at)}
+                        </p>
+                        {post.description && (
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{post.description}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
-                {eventItem.description && (
-                  <p className="mt-2 text-sm text-slate-600">{eventItem.description}</p>
+              </section>
+
+              <section>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
+                  <Calendar className="h-3 w-3" />
+                  Upcoming Events
+                </p>
+                {upcomingEvents.length === 0 ? (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
+                    No upcoming events posted yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {upcomingEvents.map((post) => (
+                      <div key={post.id} className="rounded-xl border border-emerald-100 bg-emerald-50/40 px-4 py-3">
+                        <p className="text-sm font-bold text-slate-900">{post.title}</p>
+                        <p className="mt-0.5 text-xs font-medium text-slate-500">
+                          {formatDateTime(post.event_start)}
+                          {post.event_end ? ` – ${formatDateTime(post.event_end)}` : ""}
+                        </p>
+                        {post.location && (
+                          <p className="mt-1 text-xs font-medium text-blue-700">Location: {post.location}</p>
+                        )}
+                        {post.description && (
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{post.description}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
-            ))
+              </section>
+            </>
           )}
 
           <Button type="button" variant="outline" className="mt-2 w-full" onClick={() => setIsEventsModalOpen(false)}>
