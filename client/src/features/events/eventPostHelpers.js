@@ -38,20 +38,23 @@ export function cancelVerbFor(kind) {
 }
 
 // Combine a `YYYY-MM-DD` date string and `HH:MM` time string into an ISO
-// timestamp that Postgres TIMESTAMPTZ accepts. Returns null if either piece is
-// blank (caller should treat that as "not set").
+// timestamp that Postgres TIMESTAMPTZ accepts. We deliberately store the
+// wall-clock value as-if-UTC (no timezone conversion): HOA events happen at
+// a wall-clock time that doesn't shift with the viewer's timezone, and this
+// gives an exact round-trip with splitDateTime regardless of the admin's
+// timezone. Returns null when date is blank or the input is malformed.
 export function combineDateTime(date, time) {
   if (!date) return null;
-  const t = time && time.length >= 4 ? time : "00:00";
-  // new Date interprets the local string in the browser's timezone, then
-  // toISOString converts to UTC. Both ends use the same util so display
-  // formatting (Intl.DateTimeFormat) round-trips cleanly.
-  const d = new Date(`${date}T${t}`);
+  const t = /^\d{2}:\d{2}$/.test(time ?? "") ? time : "00:00";
+  // "YYYY-MM-DDTHH:MM:00Z" → parsed as UTC, stored as UTC, echoed back as UTC.
+  const d = new Date(`${date}T${t}:00Z`);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
 }
 
-// Inverse of combineDateTime — for filling in the form fields when editing.
+// Inverse of combineDateTime. Reads the UTC components so the round-trip is
+// exact regardless of the browser's timezone — combineDateTime stored a
+// wall-clock value as-if-UTC, so we must read it back the same way.
 // Returns { date: "YYYY-MM-DD", time: "HH:MM" } or empty strings.
 export function splitDateTime(iso) {
   if (!iso) return { date: "", time: "" };
@@ -59,8 +62,8 @@ export function splitDateTime(iso) {
   if (Number.isNaN(d.getTime())) return { date: "", time: "" };
   const pad = (n) => String(n).padStart(2, "0");
   return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
   };
 }
 
