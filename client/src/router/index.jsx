@@ -16,6 +16,7 @@ import VisitorEntryForm from "../features/visitor/VisitorEntryForm";
 import AdminVisitorLogs from "../features/guardhouse/AdminVisitorLogs";
 import GuardManagementList from "../features/guardhouse/GuardManagementList";
 import AdminMaintenanceList from "../features/maintenance/AdminMaintenanceList";
+import AdminPostsList from "../features/events/AdminPostsList";
 import GuardKioskView from "../features/guardhouse/GuardKioskView";
 import GuardLogsView from "../features/guardhouse/GuardLogsView";
 
@@ -62,6 +63,10 @@ const router = createBrowserRouter([
   {
     path: "/admin/maintenance",
     element: <ProtectedRoute requiredRole="admin"><AdminMaintenanceList /></ProtectedRoute>,
+  },
+  {
+    path: "/admin/events",
+    element: <ProtectedRoute requiredRole="admin"><AdminPostsList /></ProtectedRoute>,
   },
   {
     path: "/admin/visitor-logs",

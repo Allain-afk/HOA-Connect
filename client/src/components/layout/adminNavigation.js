@@ -3,6 +3,7 @@ import {
   CreditCard,
   FileText,
   LayoutDashboard,
+  Megaphone,
   Search,
   UserCog,
   Users,
@@ -44,6 +45,13 @@ export const ADMIN_NAV_ITEMS = [
     description: "Review and act on resident maintenance requests",
     icon: Wrench,
     to: "/admin/maintenance",
+  },
+  {
+    label: "Events & Announcements",
+    shortLabel: "Bulletin",
+    description: "Post community events and announcements visible to residents",
+    icon: Megaphone,
+    to: "/admin/events",
   },
   {
     label: "Visitor Logs",
