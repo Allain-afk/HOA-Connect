@@ -120,6 +120,13 @@ export const ADMIN_COMMANDS = [
     keywords: "maintenance repair fix request ticket facility",
   },
   {
+    label: "Open events & announcements",
+    description: "Manage community events and announcements visible to residents",
+    icon: Megaphone,
+    to: "/admin/events",
+    keywords: "events announcements bulletin community calendar news",
+  },
+  {
     label: "Search the workspace",
     description: "Jump to the right section faster",
     icon: Search,

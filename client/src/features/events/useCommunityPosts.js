@@ -123,12 +123,24 @@ export function normalizeInput(input, hoaId, { partial = false } = {}) {
   }
   if (input.status !== undefined) out.status = input.status;
 
-  // Event-only fields. If kind is explicitly "announcement", force null.
   const isAnnouncement = input.kind === "announcement";
+  // A caller "touches" the event-only fields if they passed any of them
+  // (even as undefined or empty), or this is a full insert (the caller is
+  // committing every field by definition).
+  const touchesEventFields =
+    !partial ||
+    Object.prototype.hasOwnProperty.call(input, "location") ||
+    Object.prototype.hasOwnProperty.call(input, "event_start") ||
+    Object.prototype.hasOwnProperty.call(input, "event_end");
+
   if (isAnnouncement) {
-    out.location = null;
-    out.event_start = null;
-    out.event_end = null;
+    // Only force-null when the caller is touching those fields. Avoids
+    // clobbering existing data on a status-only patch.
+    if (touchesEventFields) {
+      out.location = null;
+      out.event_start = null;
+      out.event_end = null;
+    }
   } else {
     if (input.location !== undefined) {
       const trimmed = input.location?.trim();

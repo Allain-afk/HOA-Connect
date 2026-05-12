@@ -358,17 +358,18 @@ export default function ResidentPortal() {
   const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
   const payUrl = buildPayLink(payableInvoice?.payment_token);
 
-  // events.data is the cached array — stable enough to use directly.
-  const portalPosts = events.data ?? [];
+  // Memoize the fallback so portalPosts has a stable identity when
+  // events.data is undefined — keeps downstream useMemos from re-running.
+  const portalPosts = useMemo(() => events.data ?? [], [events.data]);
 
   const announcements = useMemo(
+    // Status filter is defensive: usePortalCommunityPosts already filters
+    // status='active' at the query layer.
     () =>
-      // Status filter is defensive: usePortalCommunityPosts already filters
-      // status='active' at the query layer.
-      (events.data ?? [])
+      portalPosts
         .filter((p) => p.kind === KIND_ANNOUNCEMENT && p.status === STATUS_ACTIVE)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
-    [events.data]
+    [portalPosts]
   );
 
   // Recomputed on every render so the `now` cutoff is the wall-clock at
