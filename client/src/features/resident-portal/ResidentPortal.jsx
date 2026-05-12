@@ -358,18 +358,32 @@ export default function ResidentPortal() {
   const payableInvoiceRemaining = payableInvoice ? getInvoiceRemainingDue(payableInvoice) : 0;
   const payUrl = buildPayLink(payableInvoice?.payment_token);
 
-  const portalPosts = useMemo(() => events.data ?? [], [events.data]);
-  const announcements = useMemo(() => {
-    return portalPosts
-      .filter((p) => p.kind === KIND_ANNOUNCEMENT && p.status === STATUS_ACTIVE)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  }, [portalPosts]);
-  const upcomingEvents = useMemo(() => {
-    const now = new Date();
-    return portalPosts
-      .filter((p) => p.kind === KIND_EVENT && p.status === STATUS_ACTIVE && p.event_start && new Date(p.event_start) >= now)
-      .sort((a, b) => new Date(a.event_start) - new Date(b.event_start));
-  }, [portalPosts]);
+  // events.data is the cached array — stable enough to use directly.
+  const portalPosts = events.data ?? [];
+
+  const announcements = useMemo(
+    () =>
+      // Status filter is defensive: usePortalCommunityPosts already filters
+      // status='active' at the query layer.
+      (events.data ?? [])
+        .filter((p) => p.kind === KIND_ANNOUNCEMENT && p.status === STATUS_ACTIVE)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
+    [events.data]
+  );
+
+  // Recomputed on every render so the `now` cutoff is the wall-clock at
+  // render time — keeps past events from leaking into the list if the modal
+  // stays open across a date boundary. (`now` is already declared above for
+  // invoice period calculations and is recreated each render.)
+  const upcomingEvents = portalPosts
+    .filter(
+      (p) =>
+        p.kind === KIND_EVENT &&
+        p.status === STATUS_ACTIVE &&
+        p.event_start &&
+        new Date(p.event_start) >= now
+    )
+    .sort((a, b) => new Date(a.event_start) - new Date(b.event_start));
   const unreadNotifications = useMemo(() => notifications.data ?? [], [notifications.data]);
   const activeNotification = useMemo(
     () =>
@@ -1048,10 +1062,10 @@ export default function ResidentPortal() {
           ) : (
             <>
               <section>
-                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">
-                  <Megaphone className="h-3 w-3" />
+                <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">
+                  <Megaphone className="h-3 w-3" aria-hidden="true" />
                   Announcements
-                </p>
+                </h3>
                 {announcements.length === 0 ? (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
                     No announcements right now.
@@ -1074,10 +1088,10 @@ export default function ResidentPortal() {
               </section>
 
               <section>
-                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                  <Calendar className="h-3 w-3" />
+                <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
+                  <Calendar className="h-3 w-3" aria-hidden="true" />
                   Upcoming Events
-                </p>
+                </h3>
                 {upcomingEvents.length === 0 ? (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
                     No upcoming events posted yet.
