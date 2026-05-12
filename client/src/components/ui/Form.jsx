@@ -1,12 +1,16 @@
-import React, { useId } from "react";
+import React, { forwardRef, useId } from "react";
 import { cn } from "../../lib/utils";
 
-export function Input({ className, id: providedId, "aria-describedby": ariaDescribedby, error, ...props }) {
+export const Input = forwardRef(function Input(
+  { className, id: providedId, "aria-describedby": ariaDescribedby, error, ...props },
+  ref
+) {
   const generatedId = useId();
   const id = providedId || generatedId;
 
   return (
     <input
+      ref={ref}
       id={id}
       className={cn(
         "flex h-9 w-full rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-sm transition-all duration-150",
@@ -22,7 +26,7 @@ export function Input({ className, id: providedId, "aria-describedby": ariaDescr
       {...props}
     />
   );
-}
+});
 
 export function Label({ className, children, htmlFor, ...props }) {
   return (

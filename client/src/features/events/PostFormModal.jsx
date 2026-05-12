@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
@@ -6,7 +6,6 @@ import { Input, Select, Textarea, FormField } from "../../components/ui/Form";
 import { useCreatePost, useUpdatePost } from "./useCommunityPosts";
 import {
   KIND_EVENT,
-  KIND_ANNOUNCEMENT,
   KIND_OPTIONS,
   STATUS_ACTIVE,
   STATUS_OPTIONS,
@@ -48,12 +47,16 @@ export function PostFormModal({ open, onClose, post }) {
   const isEdit = !!post;
   const [form, setForm] = useState(() => initialFormState(post));
   const [errors, setErrors] = useState({});
+  const titleRef = useRef(null);
 
   // Reset state whenever the modal opens for a different post (or for create).
   useEffect(() => {
     if (open) {
       setForm(initialFormState(post)); // eslint-disable-line react-hooks/set-state-in-effect
       setErrors({});
+      // Defer focus past the dialog open animation.
+      const id = window.setTimeout(() => titleRef.current?.focus(), 60);
+      return () => window.clearTimeout(id);
     }
   }, [open, post]);
 
@@ -98,10 +101,10 @@ export function PostFormModal({ open, onClose, post }) {
     try {
       if (isEdit) {
         await update.mutateAsync({ id: post.id, patch: candidate });
-        toast.success("Post updated");
+        toast.success("Post updated", { description: candidate.title });
       } else {
         await create.mutateAsync(candidate);
-        toast.success("Post created");
+        toast.success("Post created", { description: candidate.title });
       }
       onClose();
     } catch (err) {
@@ -150,10 +153,10 @@ export function PostFormModal({ open, onClose, post }) {
 
         <FormField label="Title" error={errors.title}>
           <Input
+            ref={titleRef}
             value={form.title}
             onChange={setField("title")}
             placeholder={isEvent ? "e.g. Pool party" : "e.g. Water shut-off Sat 9am–1pm"}
-            autoFocus
           />
         </FormField>
 
