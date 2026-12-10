@@ -1,16 +1,12 @@
 import { createElement, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {
-  Bell,
-  Building2,
-  ChevronRight,
-  LogOut,
-  Search,
-} from "lucide-react";
+import { Bell, Building2, ChevronRight, LogOut, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import { cn } from "../../lib/utils";
 import { useDashboardSummary } from "../../features/dashboard/useDashboard";
+import { focusRing, menuContent, menuItem } from "../ui/tokens";
+import { useSignOut } from "../ui/useSignOut";
 import { ADMIN_COMMANDS } from "./adminNavigation";
 
 function formatAlertCount(count) {
@@ -18,316 +14,191 @@ function formatAlertCount(count) {
   return count > 9 ? "9+" : String(count);
 }
 
-export function Topbar({ title, subtitle, actions }) {
+function QuickJump() {
   const navigate = useNavigate();
-  const { profile, logout } = useAuthStore();
-  const summary = useDashboardSummary();
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const matchingCommands = ADMIN_COMMANDS.filter((command) => {
+  const matches = ADMIN_COMMANDS.filter((command) => {
     if (!normalizedQuery) return true;
     const haystack = `${command.label} ${command.description} ${command.keywords}`.toLowerCase();
     return haystack.includes(normalizedQuery);
   }).slice(0, 6);
+  const expanded = open && matches.length > 0;
 
-  const pendingCount = Number(summary.data?.pending_count ?? 0);
-  const overdueCount = Number(summary.data?.overdue_count ?? 0);
-  const alertCount = pendingCount + overdueCount;
-
-  const handleCommandSelect = (command) => {
+  const select = (command) => {
     navigate(command.to);
     setQuery("");
-    setSearchOpen(false);
+    setOpen(false);
   };
 
-  const handleSearchSubmit = (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
-    if (matchingCommands[0]) handleCommandSelect(matchingCommands[0]);
+    const command = matches[activeIndex] ?? matches[0];
+    if (command) select(command);
   };
 
-  const searchForm = (
-    <form
-      onSubmit={handleSearchSubmit}
-      className="relative hidden md:block"
-    >
-      <div className="flex items-center rounded-full border border-slate-200 bg-slate-50 px-4 py-2 shadow-sm transition-all focus-within:border-blue-300 focus-within:bg-white focus-within:shadow-[0_6px_18px_rgba(37,99,235,0.08)]">
-        <Search className="mr-2 h-4 w-4 text-slate-400" />
-        <input
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onFocus={() => setSearchOpen(true)}
-          onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}
-          placeholder="Jump to invoices, payments, residents..."
-          className="w-64 border-none bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
-        />
-      </div>
-
-      {searchOpen && matchingCommands.length > 0 && (
-        <div className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white p-2 shadow-[0_24px_80px_rgba(15,23,42,0.12)]">
-          <div className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-            Quick Jump
-          </div>
-          <div className="space-y-1">
-            {matchingCommands.map((command) => {
-              return (
-                <button
-                  key={`${command.label}-${command.to}`}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => handleCommandSelect(command)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-slate-50"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-                    {createElement(command.icon, { className: "h-4 w-4" })}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {command.label}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">
-                      {command.description}
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </form>
-  );
-
-  const notificationDropdown = (mobile = false) => (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          className={cn(
-            "relative flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700",
-            mobile ? "h-9 w-9" : "h-11 w-11"
-          )}
-        >
-          <Bell className={mobile ? "h-4 w-4" : "h-5 w-5"} />
-          {formatAlertCount(alertCount) && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
-              {formatAlertCount(alertCount)}
-            </span>
-          )}
-        </button>
-      </DropdownMenu.Trigger>
-
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          sideOffset={12}
-          align="end"
-          className="z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
-        >
-          <div className="border-b border-slate-100 px-5 py-4">
-            <p className="text-sm font-semibold text-slate-900">
-              Work Queue
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Outstanding billing items and collection health.
-            </p>
-          </div>
-
-          <div className="p-2">
-            <DropdownMenu.Item asChild>
-              <Link
-                to="/admin/invoices?status=overdue"
-                className="flex items-center justify-between rounded-2xl px-4 py-3 outline-none transition-colors hover:bg-red-50 focus:bg-red-50"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Overdue invoices
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Follow up on late accounts.
-                  </p>
-                </div>
-                <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-600">
-                  {overdueCount}
-                </span>
-              </Link>
-            </DropdownMenu.Item>
-
-            <DropdownMenu.Item asChild>
-              <Link
-                to="/admin/invoices?status=pending"
-                className="flex items-center justify-between rounded-2xl px-4 py-3 outline-none transition-colors hover:bg-amber-50 focus:bg-amber-50"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Pending invoices
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Review dues that still need collection.
-                  </p>
-                </div>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                  {pendingCount}
-                </span>
-              </Link>
-            </DropdownMenu.Item>
-
-            <DropdownMenu.Item asChild>
-              <Link
-                to="/admin"
-                className="flex items-center justify-between rounded-2xl px-4 py-3 outline-none transition-colors hover:bg-blue-50 focus:bg-blue-50"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Collection rate
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Current paid performance for active invoices.
-                  </p>
-                </div>
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                  {summary.data?.collection_rate ?? 0}%
-                </span>
-              </Link>
-            </DropdownMenu.Item>
-          </div>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-
-  const userDropdown = (mobile = false) => (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          className={cn(
-            "flex items-center rounded-full border border-slate-200 bg-white shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50",
-            mobile ? "h-9 w-9 justify-center" : "gap-3 py-1.5 pl-1.5 pr-3"
-          )}
-        >
-          <div
-            className={cn(
-              "flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-blue-800 font-bold text-white",
-              mobile ? "h-8 w-8 text-xs" : "h-9 w-9 text-sm"
-            )}
-          >
-            {profile?.full_name?.[0]?.toUpperCase() ?? "A"}
-          </div>
-          {!mobile && (
-            <div className="hidden text-left sm:block">
-              <p className="max-w-32 truncate text-sm font-semibold text-slate-900">
-                {profile?.full_name ?? "Admin"}
-              </p>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">
-                {profile?.role ?? "admin"}
-              </p>
-            </div>
-          )}
-        </button>
-      </DropdownMenu.Trigger>
-
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          sideOffset={12}
-          align="end"
-          className="z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.12)]"
-        >
-          <div className="border-b border-slate-100 px-5 py-4">
-            <p className="text-sm font-semibold text-slate-900">
-              {profile?.full_name ?? "Admin"}
-            </p>
-            <p className="mt-1 text-xs uppercase tracking-[0.2em] text-slate-400">
-              {profile?.role ?? "admin"}
-            </p>
-          </div>
-
-          <div className="p-2">
-            <DropdownMenu.Item asChild>
-              <button
-                onClick={logout}
-                className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none transition-colors hover:bg-red-50 focus:bg-red-50"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-red-50 text-red-600">
-                  <LogOut className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-medium text-red-600">
-                  Sign out
-                </span>
-              </button>
-            </DropdownMenu.Item>
-          </div>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") setOpen(false);
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && matches.length) {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setOpen(true);
+      setActiveIndex((index) => (index + step + matches.length) % matches.length);
+    }
+  };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/88 backdrop-blur-xl shadow-[0_10px_40px_rgba(15,23,42,0.04)]">
-      {/* MOBILE HEADER */}
-      <div className="px-4 py-2.5 lg:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-100/70">
-              <Building2 className="h-4 w-4 text-blue-700" />
-            </div>
-            <h1 className="truncate text-base font-extrabold tracking-tight text-slate-950">
-              {title}
-            </h1>
+    <form onSubmit={handleSubmit} role="search" className="relative hidden md:block">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+      <input
+        type="text"
+        role="combobox"
+        aria-label="Jump to a page"
+        aria-expanded={expanded}
+        aria-controls="quick-jump-list"
+        aria-activedescendant={expanded ? `quick-jump-${activeIndex}` : undefined}
+        autoComplete="off"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onKeyDown={handleKeyDown}
+        placeholder="Jump to…"
+        className="h-8 w-56 rounded-md border border-slate-200 bg-slate-50 pl-8 pr-3 text-[13px] text-slate-900 transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-primary-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-600/25 xl:w-72"
+      />
+
+      <div
+        id="quick-jump-list"
+        role="listbox"
+        aria-label="Pages"
+        className={cn("absolute right-0 top-[calc(100%+0.375rem)] w-80", menuContent, !expanded && "hidden")}
+      >
+        {matches.map((command, index) => (
+          <div
+            key={`${command.label}-${command.to}`}
+            id={`quick-jump-${index}`}
+            role="option"
+            aria-selected={index === activeIndex}
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseEnter={() => setActiveIndex(index)}
+            onClick={() => select(command)}
+            className={cn("flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2", index === activeIndex && "bg-slate-100")}
+          >
+            {createElement(command.icon, { className: "h-4 w-4 shrink-0 text-slate-500", "aria-hidden": true })}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium text-slate-900">{command.label}</span>
+              <span className="block truncate text-xs text-slate-600">{command.description}</span>
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {notificationDropdown(true)}
-            {userDropdown(true)}
-          </div>
-        </div>
-        {actions && (
-          <div className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {actions}
-          </div>
-        )}
+        ))}
       </div>
+    </form>
+  );
+}
 
-      {/* DESKTOP HEADER */}
-      <div className="hidden lg:block lg:px-8 lg:py-4">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-            <div className="min-w-0">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-blue-200/70 bg-gradient-to-br from-blue-100 to-white shadow-sm">
-                  <Building2 className="h-5 w-5 text-blue-700" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                    Admin Workspace
-                  </p>
-                  <h1 className="truncate text-2xl font-extrabold tracking-tight text-slate-950">
-                    {title}
-                  </h1>
-                  {subtitle && (
-                    <p className="mt-1 max-w-2xl text-sm text-slate-500">
-                      {subtitle}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+function WorkQueue() {
+  const summary = useDashboardSummary();
+  const pendingCount = Number(summary.data?.pending_count ?? 0);
+  const overdueCount = Number(summary.data?.overdue_count ?? 0);
+  const badge = formatAlertCount(pendingCount + overdueCount);
 
-            <div className="flex flex-col gap-3 xl:items-end">
-              <div className="flex items-center gap-2 self-end">
-                {searchForm}
-                {notificationDropdown(false)}
-                {userDropdown(false)}
-              </div>
+  const items = [
+    { to: "/admin/invoices?status=overdue", label: "Overdue invoices", hint: "Follow up on late accounts.", value: overdueCount, tone: "text-red-700" },
+    { to: "/admin/invoices?status=pending", label: "Pending invoices", hint: "Dues that still need collection.", value: pendingCount, tone: "text-amber-700" },
+    { to: "/admin", label: "Collection rate", hint: "Paid performance for active invoices.", value: `${summary.data?.collection_rate ?? 0}%`, tone: "text-slate-900" },
+  ];
 
-              {actions && (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {actions}
-                </div>
-              )}
-            </div>
-          </div>
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        className={cn("relative flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 data-[state=open]:bg-slate-100", focusRing)}
+        aria-label={badge ? `Work queue, ${pendingCount + overdueCount} items` : "Work queue"}
+      >
+        <Bell className="h-4 w-4" aria-hidden="true" />
+        {badge && (
+          <span className="absolute -right-1 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white" aria-hidden="true">
+            {badge}
+          </span>
+        )}
+      </DropdownMenu.Trigger>
 
-        </div>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content sideOffset={8} align="end" collisionPadding={12} className={cn("w-72", menuContent)}>
+          <DropdownMenu.Label className="px-2.5 py-2 text-xs font-medium text-slate-500">Work queue</DropdownMenu.Label>
+          {summary.error ? (
+            <p className="px-2.5 pb-2 text-[13px] text-red-700">Could not load the work queue.</p>
+          ) : (
+            items.map((item) => (
+              <DropdownMenu.Item key={item.label} asChild>
+                <Link to={item.to} className={menuItem}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium text-slate-900">{item.label}</span>
+                    <span className="block text-xs text-slate-600">{item.hint}</span>
+                  </span>
+                  <span className={cn("text-sm font-semibold tabular-nums", item.tone)}>{summary.isLoading ? "…" : item.value}</span>
+                </Link>
+              </DropdownMenu.Item>
+            ))
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function UserMenu() {
+  const { profile } = useAuthStore();
+  const signOut = useSignOut();
+
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        className={cn("flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white hover:bg-slate-700", focusRing)}
+        aria-label="Account menu"
+      >
+        {profile?.full_name?.[0]?.toUpperCase() ?? "A"}
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content sideOffset={8} align="end" collisionPadding={12} className={cn("w-56", menuContent)}>
+          <DropdownMenu.Label className="px-2.5 py-2">
+            <span className="block truncate text-[13px] font-semibold text-slate-900">{profile?.full_name ?? "Admin"}</span>
+            <span className="block text-xs font-normal capitalize text-slate-500">{profile?.role ?? "admin"}</span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 h-px bg-slate-200" />
+          <DropdownMenu.Item onSelect={signOut} className={menuItem}>
+            <LogOut className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            Sign out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+export function Topbar({ title }) {
+  return (
+    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2 text-[13px]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-900 lg:hidden">
+          <Building2 className="h-4 w-4 text-white" aria-hidden="true" />
+        </span>
+        <span className="hidden text-slate-500 sm:inline">Admin</span>
+        <span className="hidden text-slate-400 sm:inline" aria-hidden="true">/</span>
+        <span className="truncate font-medium text-slate-900">{title}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <QuickJump />
+        <WorkQueue />
+        <UserMenu />
       </div>
     </header>
   );

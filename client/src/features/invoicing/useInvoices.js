@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { fetchAll } from "../../lib/fetchAll";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
@@ -32,7 +33,7 @@ export function useInvoices(filters = {}, options = {}) {
     queryFn: async () => {
       let query = supabase
         .from("invoices")
-        .select("*, residents(unit_number, owner_name, email, phone), payments(amount_paid)", { count: "exact" })
+        .select("*, residents!invoices_resident_id_fkey(unit_number, owner_name, email, phone), payments!payments_invoice_id_fkey(amount_paid)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
         .order("issued_at", { ascending: false })
         .range(from, to);
@@ -47,6 +48,27 @@ export function useInvoices(filters = {}, options = {}) {
       return { data, count };
     },
     enabled: !!profile?.hoa_id && (options.enabled ?? true),
+  });
+}
+
+// All unpaid invoices of one resident, for the payment form.
+export function useOpenInvoices(residentId) {
+  const { profile } = useAuthStore();
+
+  return useQuery({
+    queryKey: ["invoices", "open", profile?.hoa_id, residentId],
+    queryFn: () =>
+      fetchAll(() =>
+        supabase
+          .from("invoices")
+          .select("*, payments!payments_invoice_id_fkey(amount_paid)")
+          .eq("hoa_id", profile.hoa_id)
+          .eq("resident_id", residentId)
+          .in("status", ["pending", "overdue", "partial"])
+          .order("due_date")
+          .order("id")
+      ),
+    enabled: !!profile?.hoa_id && !!residentId,
   });
 }
 
@@ -74,33 +96,34 @@ export function useGenerateInvoices() {
         throw new Error("Custom due date is required when resident default due day is disabled.");
       }
 
-      let residentQuery = supabase
-        .from("residents")
-        .select("id, monthly_dues, owner_name, unit_number, default_due_day")
-        .eq("hoa_id", profile.hoa_id)
-        .eq("status", "active");
-
-      if (residentId) residentQuery = residentQuery.eq("id", residentId);
-
-      const { data: residents, error: residentError } = await residentQuery;
-      if (residentError) throw residentError;
+      // Read in chunks so large communities are billed completely.
+      const residents = await fetchAll(() => {
+        let query = supabase
+          .from("residents")
+          .select("id, monthly_dues, owner_name, unit_number, default_due_day")
+          .eq("hoa_id", profile.hoa_id)
+          .eq("status", "active")
+          .order("id");
+        if (residentId) query = query.eq("id", residentId);
+        return query;
+      });
       if (residentId && (!residents || residents.length === 0)) {
         throw new Error("Selected resident is not active or no longer exists.");
       }
       const residentList = residents ?? [];
 
-      let existingQuery = supabase
-        .from("invoices")
-        .select("resident_id")
-        .eq("hoa_id", profile.hoa_id)
-        .eq("period_month", normalizedMonth)
-        .eq("period_year", normalizedYear);
-
-      if (residentId) existingQuery = existingQuery.eq("resident_id", residentId);
-
-      const { data: existing, error: existingError } = await existingQuery;
-      if (existingError) throw existingError;
-      const existingIds = new Set((existing ?? []).map((entry) => entry.resident_id));
+      const existing = await fetchAll(() => {
+        let query = supabase
+          .from("invoices")
+          .select("resident_id")
+          .eq("hoa_id", profile.hoa_id)
+          .eq("period_month", normalizedMonth)
+          .eq("period_year", normalizedYear)
+          .order("id");
+        if (residentId) query = query.eq("resident_id", residentId);
+        return query;
+      });
+      const existingIds = new Set(existing.map((entry) => entry.resident_id));
       const toCreate = residentList.filter((resident) => !existingIds.has(resident.id));
       const scopeLabel =
         residentId && residentList[0]
@@ -199,12 +222,12 @@ export function useVoidInvoice() {
     },
     onError: (err, id, context) => {
       qc.setQueryData(["invoices"], context.previousInvoices);
-      toast.error("Failed to void invoice", {
+      toast.error("Could not delete invoice", {
         description: err.message,
       });
     },
     onSuccess: () => {
-      toast.success("Invoice voided successfully");
+      toast.success("Invoice deleted");
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
@@ -222,7 +245,7 @@ export function useSendNotification() {
     mutationFn: async ({ invoiceId, residentId }) => {
       const { data: invoice, error: invoiceError } = await supabase
         .from("invoices")
-        .select("id, hoa_id, resident_id, total_due, due_date, period_label, residents(owner_name, phone, email)")
+        .select("id, hoa_id, resident_id, total_due, due_date, period_label, residents!invoices_resident_id_fkey(owner_name, phone, email)")
         .eq("id", invoiceId)
         .single();
 

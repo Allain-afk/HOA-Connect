@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { CheckCircle2, ShieldCheck, Building2, Loader2 } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
 import { callPublicFunction } from "../../lib/publicFunction";
-import { Button } from "../../components/ui/Button";
+import { ServiceShell } from "../../components/public/ServiceShell";
+import { Alert, SubmitButton } from "../../components/public/fields";
+import { focusRing } from "../../components/public/styles";
 
 const METHODS = [
   { id: "gcash", label: "GCash", accent: "bg-sky-500" },
@@ -80,25 +82,12 @@ export default function MockPaymentScreen() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="flex items-center justify-center gap-2 mb-6 text-slate-600">
-          <Building2 className="w-5 h-5" />
-          <span className="text-sm font-medium">HOA-Connect Secure Payment</span>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-5 text-white">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wider opacity-90">
-              <ShieldCheck className="w-4 h-4" />
-              Mock Payment Gateway
-            </div>
-            <h1 className="text-xl font-semibold mt-1">
-              {phase === "done" ? "Payment Complete" : "Confirm your payment"}
-            </h1>
-          </div>
-
-          <div className="p-6 space-y-5">
+    <ServiceShell
+      context={"Secure Payment"}
+      icon={ShieldCheck}
+      eyebrow="Mock Payment Gateway"
+      title={phase === "done" ? "Payment Complete" : "Confirm your payment"}
+    >
             {phase === "loading" && (
               <div className="py-12 flex flex-col items-center text-slate-500">
                 <Loader2 className="w-8 h-8 animate-spin mb-3" />
@@ -108,7 +97,7 @@ export default function MockPaymentScreen() {
 
             {phase === "invalid" && (
               <div className="py-8 text-center">
-                <p className="text-rose-600 font-medium">{error ?? "Invalid link."}</p>
+                <p className="font-medium text-red-700">{error ?? "Invalid link."}</p>
                 <p className="text-sm text-slate-500 mt-2">
                   Please contact your HOA administrator if you believe this is a mistake.
                 </p>
@@ -130,9 +119,10 @@ export default function MockPaymentScreen() {
                         type="button"
                         onClick={() => setMethod(m.id)}
                         disabled={phase === "paying"}
-                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                        aria-pressed={method === m.id}
+                        className={`h-11 rounded-lg border px-3 text-sm font-medium transition-colors ${focusRing} ${
                           method === m.id
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                            ? "border-primary-600 bg-primary-50 text-primary-700 ring-1 ring-primary-600"
                             : "border-slate-200 text-slate-700 hover:border-slate-300"
                         }`}
                       >
@@ -143,28 +133,18 @@ export default function MockPaymentScreen() {
                   </div>
                 </div>
 
-                {error && (
-                  <p className="text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-md px-3 py-2">
-                    {error}
-                  </p>
-                )}
+                {error && <Alert>{error}</Alert>}
 
-                <Button
+                <SubmitButton
+                  type="button"
                   onClick={handlePay}
-                  disabled={phase === "paying"}
-                  className="w-full h-12 text-base"
+                  loading={phase === "paying"}
+                  className="h-12 text-base"
                 >
-                  {phase === "paying" ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Processing…
-                    </span>
-                  ) : (
-                    `Pay ${pesos(invoice.remaining)} now`
-                  )}
-                </Button>
+                  {phase === "paying" ? "Processing…" : `Pay ${pesos(invoice.remaining)} now`}
+                </SubmitButton>
 
-                <p className="text-[11px] text-slate-400 text-center">
+                <p className="text-center text-xs text-slate-500">
                   This is a simulated payment portal. No real funds are transferred.
                 </p>
               </>
@@ -172,8 +152,8 @@ export default function MockPaymentScreen() {
 
             {phase === "done" && (
               <div className="py-4 text-center space-y-4">
-                <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <CheckCircle2 className="w-9 h-9 text-emerald-600" />
+                <div className="mx-auto w-16 h-16 rounded-full bg-teal-50 flex items-center justify-center">
+                  <CheckCircle2 className="w-9 h-9 text-teal-700" />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900">
@@ -202,10 +182,7 @@ export default function MockPaymentScreen() {
                 )}
               </div>
             )}
-          </div>
-        </div>
-      </div>
-    </div>
+    </ServiceShell>
   );
 }
 
@@ -228,7 +205,7 @@ function InvoiceSummary({ invoice }) {
       )}
       <div className="pt-2 mt-2 border-t border-slate-200 flex justify-between items-baseline">
         <span className="text-sm font-semibold text-slate-700">Amount to pay</span>
-        <span className="text-2xl font-bold text-indigo-600">{pesos(invoice.remaining)}</span>
+        <span className="text-2xl font-bold text-slate-900">{pesos(invoice.remaining)}</span>
       </div>
     </div>
   );
@@ -236,9 +213,9 @@ function InvoiceSummary({ invoice }) {
 
 function Row({ label, value }) {
   return (
-    <div className="flex justify-between items-baseline text-sm">
+    <div className="flex justify-between items-baseline gap-4 text-sm">
       <span className="text-slate-500">{label}</span>
-      <span className="text-slate-900 font-medium">{value}</span>
+      <span className="min-w-0 break-words text-right text-slate-900 font-medium">{value}</span>
     </div>
   );
 }

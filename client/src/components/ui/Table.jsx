@@ -1,72 +1,35 @@
 import { cn } from "../../lib/utils";
 
-export function Table({ className, children }) {
+export function Table({ className, ...props }) {
   return (
-    <div className="w-full overflow-auto">
-      <table className={cn("w-full caption-bottom text-sm", className)}>{children}</table>
+    <div className="w-full overflow-x-auto">
+      <table className={cn("w-full text-left text-sm", className)} {...props} />
     </div>
   );
 }
 
-export function TableHeader({ className, children, ...props }) {
-  return (
-    <thead className={cn("[&_tr]:border-b", className)} {...props}>
-      {children}
-    </thead>
-  );
+export function THead({ className, ...props }) {
+  return <thead className={cn("border-b border-slate-200 bg-slate-50/80", className)} {...props} />;
 }
 
-export function TableBody({ className, children, ...props }) {
-  return (
-    <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props}>
-      {children}
-    </tbody>
-  );
+export function TBody({ className, ...props }) {
+  return <tbody className={cn("divide-y divide-slate-100", className)} {...props} />;
 }
 
-export function TableRow({ className, children, ...props }) {
-  return (
-    <tr
-      className={cn("border-b border-border transition-colors hover:bg-muted/50", className)}
-      {...props}
-    >
-      {children}
-    </tr>
-  );
+export function Tr({ className, ...props }) {
+  return <tr className={cn("transition-colors [tbody>&]:hover:bg-slate-50/80", className)} {...props} />;
 }
 
-export function TableHead({ className, children, ...props }) {
+export function Th({ className, ...props }) {
   return (
     <th
-      className={cn(
-        "h-10 px-3 text-left align-middle font-medium text-muted-foreground text-xs uppercase tracking-wider sm:px-4",
-        className
-      )}
+      scope="col"
+      className={cn("h-9 whitespace-nowrap px-3 text-xs font-medium text-slate-600 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5", className)}
       {...props}
-    >
-      {children}
-    </th>
+    />
   );
 }
 
-export function TableCell({ className, children, ...props }) {
-  return (
-    <td className={cn("px-3 py-3 align-middle sm:px-4", className)} {...props}>
-      {children}
-    </td>
-  );
-}
-
-export function EmptyState({ icon: Icon, title, description }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      {Icon && <Icon className="h-10 w-10 text-muted-foreground/40 mb-3" />}
-      <p className="text-sm font-medium text-muted-foreground">{title}</p>
-      {description && <p className="text-xs text-muted-foreground/60 mt-1">{description}</p>}
-    </div>
-  );
-}
-
-export function Skeleton({ className }) {
-  return <div className={cn("skeleton h-4", className)} />;
+export function Td({ className, ...props }) {
+  return <td className={cn("px-3 py-3.5 align-middle first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5", className)} {...props} />;
 }

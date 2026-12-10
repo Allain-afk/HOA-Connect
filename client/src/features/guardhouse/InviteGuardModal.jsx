@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Copy, Loader2, ShieldCheck } from "lucide-react";
+import { Copy } from "lucide-react";
 import { toast } from "sonner";
-import { Modal } from "../../components/ui/Modal";
+import { Modal, ModalActions } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
+import { Callout } from "../../components/ui/Callout";
+import { Field, Input } from "../../components/ui/Form";
 import { useProvisionGuardAccess } from "./useGuardAccess";
 
 export function InviteGuardModal({ open, onClose }) {
@@ -40,83 +42,63 @@ export function InviteGuardModal({ open, onClose }) {
   }
 
   return (
-    <Modal open={open} onClose={close} title={credential ? "Guard access ready" : "Invite a guard"}>
+    <Modal open={open} onClose={close} title={credential ? "Guard access ready" : "Invite a guard"} size="sm">
       {!credential ? (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Display name" required>
-            <input
+          <Field label="Display name">
+            <Input
               type="text"
               required
               maxLength={80}
               value={form.displayName}
               onChange={(e) => setForm({ ...form, displayName: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               placeholder="Roy Santos"
             />
           </Field>
-          <Field label="Email (used to sign in)" required>
-            <input
+          <Field label="Email (used to sign in)">
+            <Input
               type="email"
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               placeholder="guard@hoa.local"
             />
           </Field>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             We'll create their login account and show a one-time password on the next screen. Note it down —
-            it cannot be recovered after you close this modal.
+            it cannot be recovered after you close this dialog.
           </p>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Provisioning…</> : "Create access"}
-            </Button>
-          </div>
+          <ModalActions>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
+            <Button type="submit" isLoading={isPending}>{isPending ? "Provisioning…" : "Create access"}</Button>
+          </ModalActions>
         </form>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-center gap-3 p-4 rounded-lg bg-emerald-50 border border-emerald-200">
-            <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5 text-emerald-700" />
-            </div>
-            <div className="text-sm">
-              <p className="font-semibold text-emerald-900">{credential.display_name}</p>
-              <p className="text-emerald-800">{credential.email}</p>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Temporary password</p>
+          <Callout tone="success">
+            <p className="font-semibold">{credential.display_name}</p>
+            <p className="break-all">{credential.email}</p>
+          </Callout>
+          <div className="space-y-1.5">
+            <p className="text-[13px] font-medium text-slate-700">Temporary password</p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm break-all">
+              <code className="min-w-0 flex-1 break-all rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-sm">
                 {credential.temporary_password}
               </code>
-              <Button type="button" variant="outline" onClick={copyPassword}>
-                <Copy className="h-4 w-4" />
+              <Button variant="secondary" onClick={copyPassword} aria-label="Copy temporary password">
+                <Copy className="h-4 w-4" aria-hidden="true" />
                 Copy
               </Button>
             </div>
-            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-2">
-              ⚠ This password is shown once. Share it with the guard now and have them sign in at <strong>/login</strong>.
-            </p>
           </div>
-          <div className="flex justify-end pt-2">
+          <Callout tone="warning">
+            This password is shown once. Share it with the guard now and have them sign in at <strong>/login</strong>.
+          </Callout>
+          <ModalActions>
             <Button onClick={close}>Done</Button>
-          </div>
+          </ModalActions>
         </div>
       )}
     </Modal>
-  );
-}
-
-function Field({ label, required, children }) {
-  return (
-    <label className="block">
-      <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-        {label} {required && <span className="text-rose-500">*</span>}
-      </span>
-      {children}
-    </label>
   );
 }

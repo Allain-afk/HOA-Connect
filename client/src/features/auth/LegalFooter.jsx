@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal } from "../../components/ui/Modal";
+import { cn } from "../../lib/utils";
 
 const EFFECTIVE_DATE = "May 1, 2026";
 
@@ -7,7 +8,7 @@ function Section({ title, children }) {
   return (
     <section className="mb-5 last:mb-0">
       <h3 className="text-sm font-semibold text-foreground mb-1.5">{title}</h3>
-      <div className="text-sm text-muted-foreground leading-relaxed space-y-2">{children}</div>
+      <div className="text-sm text-slate-600 leading-7 space-y-2">{children}</div>
     </section>
   );
 }
@@ -70,9 +71,8 @@ function TermsContent() {
 
       <Section title="7. Communications">
         <p>
-          By using the Service, you agree to receive transactional and periodic informational emails
-          (e.g., billing notices, security alerts, product updates). You may adjust certain preferences
-          in your account settings, though some service-related emails are mandatory.
+          Community notices appear in the resident portal. Contact your HOA office about other
+          communications.
         </p>
       </Section>
 
@@ -156,7 +156,7 @@ function PrivacyContent() {
         <ul className="list-disc pl-5 space-y-1">
           <li>To operate, maintain, and secure the Service;</li>
           <li>To process invoices and payments on behalf of your HOA;</li>
-          <li>To send transactional notifications and periodic product updates;</li>
+          <li>To provide community notifications and account recovery;</li>
           <li>To detect, investigate, and prevent fraud or abuse;</li>
           <li>To comply with legal obligations.</li>
         </ul>
@@ -190,8 +190,8 @@ function PrivacyContent() {
 
       <Section title="7. Your Choices">
         <ul className="list-disc pl-5 space-y-1">
-          <li>Update profile information from your account settings;</li>
-          <li>Opt out of non-essential emails through links provided in those emails;</li>
+          <li>Contact your HOA administrator to correct your account information;</li>
+          <li>Ask your HOA office about communication preferences;</li>
           <li>
             Request deletion or export of your personal data by contacting your HOA administrator or
             our support team.
@@ -234,7 +234,7 @@ function PrivacyContent() {
   );
 }
 
-export function LegalFooter() {
+export function LegalFooter({ className }) {
   const [openModal, setOpenModal] = useState(null);
 
   const open = (which) => (e) => {
@@ -242,27 +242,22 @@ export function LegalFooter() {
     setOpenModal(which);
   };
 
+  const linkClass =
+    "rounded-sm font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500";
+
   return (
     <>
-      <div className="p-8 text-center text-[11px] text-muted-foreground/80 leading-relaxed max-w-sm mx-auto">
+      <p className={cn("mx-auto max-w-sm px-5 py-6 text-center text-sm leading-relaxed text-slate-600", className)}>
         By continuing, you agree to HOA-Connect's{" "}
-        <button
-          type="button"
-          onClick={open("terms")}
-          className="underline hover:text-foreground transition-colors"
-        >
+        <button type="button" onClick={open("terms")} className={linkClass}>
           Terms of Service
         </button>{" "}
         and{" "}
-        <button
-          type="button"
-          onClick={open("privacy")}
-          className="underline hover:text-foreground transition-colors"
-        >
+        <button type="button" onClick={open("privacy")} className={linkClass}>
           Privacy Policy
         </button>
-        , and to receive periodic emails with updates.
-      </div>
+        .
+      </p>
 
       <Modal
         open={openModal === "terms"}

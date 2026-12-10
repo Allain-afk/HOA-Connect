@@ -1,19 +1,12 @@
 import { useState } from "react";
 import { Plus, ShieldCheck, RefreshCw, Power, PowerOff } from "lucide-react";
 import { AppShell } from "../../components/layout/AppShell";
-import { Card, CardContent } from "../../components/ui/Card";
+import { Avatar } from "../../components/ui/Avatar";
+import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { Badge } from "../../components/ui/Badge";
-import {
-  EmptyState,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/Table";
+import { Card } from "../../components/ui/Card";
+import { EmptyState, ErrorState, ListSkeleton } from "../../components/ui/States";
+import { Table, TBody, Td, Th, THead, Tr } from "../../components/ui/Table";
 import { useGuardAssignments, useToggleGuardStatus } from "./useGuardAccess";
 import { InviteGuardModal } from "./InviteGuardModal";
 
@@ -23,7 +16,7 @@ function formatDateTime(iso) {
 
 export default function GuardManagementList() {
   const [showInvite, setShowInvite] = useState(false);
-  const { data: guards = [], isLoading, refetch, isFetching } = useGuardAssignments();
+  const { data: guards = [], isLoading, error, refetch, isFetching } = useGuardAssignments();
   const { mutate: toggleStatus, isPending: isToggling } = useToggleGuardStatus();
 
   function handleToggle(guard) {
@@ -40,97 +33,72 @@ export default function GuardManagementList() {
   return (
     <AppShell
       title="Guards"
-      subtitle="Provision and manage Guardhouse access"
+      subtitle="Provision and manage Guardhouse access."
       actions={
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
+        <>
+          <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
             Refresh
           </Button>
-          <Button size="sm" onClick={() => setShowInvite(true)}>
-            <Plus className="h-4 w-4" />
+          <Button onClick={() => setShowInvite(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Invite guard
           </Button>
-        </div>
+        </>
       }
     >
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-6 space-y-3">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : guards.length === 0 ? (
-            <EmptyState
-              icon={ShieldCheck}
-              title="No guards yet"
-              description='Click "Invite guard" to create a Guardhouse login.'
-            />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Guard</TableHead>
-                  <TableHead className="hidden md:table-cell">Provisioned</TableHead>
-                  <TableHead className="hidden sm:table-cell">Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {guards.map((guard) => (
-                  <TableRow key={guard.user_id}>
-                    <TableCell>
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-slate-900">{guard.display_name}</div>
-                        <div className="font-mono text-xs text-muted-foreground">
-                          {guard.user_id.slice(0, 8)}…
-                        </div>
-                        {/* Mobile-only inline status + provisioned */}
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
-                          {guard.status === "active" ? (
-                            <Badge variant="default">Active</Badge>
-                          ) : (
-                            <Badge variant="secondary">Inactive</Badge>
-                          )}
-                          <span className="text-[11px] text-muted-foreground md:hidden">
-                            {formatDateTime(guard.created_at)}
-                          </span>
+      <Card className="overflow-hidden">
+        {isLoading ? (
+          <ListSkeleton rows={3} label="Loading guards" />
+        ) : error ? (
+          <ErrorState title="Could not load guards" error={error} onRetry={refetch} />
+        ) : guards.length === 0 ? (
+          <EmptyState icon={ShieldCheck} title="No guards yet" description='Click "Invite guard" to create a Guardhouse login.' />
+        ) : (
+          <Table>
+            <THead>
+              <tr>
+                <Th>Guard</Th>
+                <Th className="hidden md:table-cell">Provisioned</Th>
+                <Th>Status</Th>
+                <Th className="text-right">Actions</Th>
+              </tr>
+            </THead>
+            <TBody>
+              {guards.map((guard) => {
+                const active = guard.status === "active";
+                return (
+                  <Tr key={guard.user_id}>
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={guard.display_name} className="hidden min-[400px]:flex" />
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-900">{guard.display_name}</p>
+                          <p className="font-mono text-xs text-slate-500">{guard.user_id.slice(0, 8)}…</p>
+                          <p className="text-xs text-slate-500 md:hidden">{formatDateTime(guard.created_at)}</p>
                         </div>
                       </div>
-                    </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground md:table-cell">
-                      {formatDateTime(guard.created_at)}
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {guard.status === "active" ? (
-                        <Badge variant="default">Active</Badge>
-                      ) : (
-                        <Badge variant="secondary">Inactive</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
+                    </Td>
+                    <Td className="hidden whitespace-nowrap text-slate-600 md:table-cell">{formatDateTime(guard.created_at)}</Td>
+                    <Td><StatusBadge status={guard.status} /></Td>
+                    <Td className="text-right">
                       <Button
-                        variant="ghost"
+                        variant={active ? "danger" : "secondary"}
                         size="sm"
                         onClick={() => handleToggle(guard)}
                         disabled={isToggling}
-                        title={guard.status === "active" ? "Deactivate" : "Reactivate"}
-                        className={guard.status === "active" ? "text-amber-700 hover:bg-amber-50" : ""}
+                        aria-label={`${active ? "Deactivate" : "Reactivate"} ${guard.display_name}`}
                       >
-                        {guard.status === "active" ? (
-                          <><PowerOff className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Deactivate</span></>
-                        ) : (
-                          <><Power className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Reactivate</span></>
-                        )}
+                        {active ? <PowerOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Power className="h-3.5 w-3.5" aria-hidden="true" />}
+                        <span className="hidden sm:inline">{active ? "Deactivate" : "Reactivate"}</span>
                       </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </TBody>
+          </Table>
+        )}
       </Card>
 
       <InviteGuardModal open={showInvite} onClose={() => setShowInvite(false)} />

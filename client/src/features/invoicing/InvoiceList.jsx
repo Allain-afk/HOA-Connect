@@ -1,22 +1,17 @@
-import { useState } from "react";
-import { Bell, Coins, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Bell, Coins, FileText, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import { AppShell } from "../../components/layout/AppShell";
-import { Card, CardContent } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { Select } from "../../components/ui/Form";
-import {
-  EmptyState,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../../components/ui/Table";
-import { Badge } from "../../components/ui/Badge";
+import { Pagination } from "../../components/ui/Pagination";
+import { EmptyState, ErrorState, ListSkeleton } from "../../components/ui/States";
+import { usePageClamp } from "../../components/ui/usePageClamp";
+import { StatusBadge } from "../../components/ui/Badge";
+import { Table, TBody, Td, Th, THead, Tr } from "../../components/ui/Table";
+import { invoiceRemaining } from "../../lib/billing";
 import { formatDate, formatPHP } from "../../lib/formatters";
 import { buildPayLink } from "../../lib/payLink";
 import { RecordPaymentModal } from "../payments/RecordPaymentModal";
@@ -24,6 +19,7 @@ import { GenerateInvoicesModal } from "./GenerateInvoicesModal";
 import { useInvoices, useSendNotification, useVoidInvoice } from "./useInvoices";
 
 const FILTER_STATUSES = ["pending", "overdue", "partial", "paid", "void"];
+const PAGE_SIZE = 20;
 
 export default function InvoiceList() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -36,8 +32,23 @@ export default function InvoiceList() {
     month: searchParams.get("month") ?? "",
     year: searchParams.get("year") ?? "",
   };
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const setPage = useCallback(
+    (next) =>
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current);
+          if (next > 1) params.set("page", next);
+          else params.delete("page");
+          return params;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
 
-  const { data: invoicesResponse, isLoading, refetch } = useInvoices(filters);
+  const { data: invoicesResponse, isLoading, isFetching, error, refetch } = useInvoices({ ...filters, page, pageSize: PAGE_SIZE });
+  usePageClamp(error, page, setPage);
   const invoices = invoicesResponse?.data;
 
   const { mutate: sendNotification, isPending: notifying } = useSendNotification();
@@ -57,6 +68,7 @@ export default function InvoiceList() {
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
+    next.delete("page");
     setSearchParams(next, { replace: true });
   };
 
@@ -88,15 +100,93 @@ export default function InvoiceList() {
     voidInvoice(invoice.id, { onSettled: () => setRowAction(null) });
   };
 
+  const rows = invoices ?? [];
+  const total = invoicesResponse?.count ?? rows.length;
+  const hasFilters = Boolean(filters.status || filters.month || filters.year);
+
+  const rowActions = (invoice) => {
+    const canCollect = ["pending", "overdue", "partial"].includes(invoice.status);
+    const canNotify = ["pending", "overdue", "partial"].includes(invoice.status);
+    // Invoices with posted payments stay: the payment ledger cannot be edited.
+    const canVoid = ["pending", "overdue", "partial"].includes(invoice.status);
+    const isNotifying = rowAction?.id === invoice.id && rowAction?.type === "notify" && notifying;
+    const isVoiding = rowAction?.id === invoice.id && rowAction?.type === "void" && voiding;
+    const who = `${invoice.residents?.owner_name}, ${invoice.period_label}`;
+
+    if (!canCollect && !canNotify && !canVoid) {
+      return <span className="text-xs text-slate-500">Closed</span>;
+    }
+
+    return (
+      <div className="flex items-center justify-end gap-1">
+        {canCollect && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mr-1"
+            aria-label={`Collect payment from ${who}`}
+            onClick={() => setPaymentTarget({ residentId: invoice.resident_id, invoiceId: invoice.id })}
+          >
+            <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+            Collect
+          </Button>
+        )}
+        {canCollect && invoice.payment_token && (
+          <Button variant="ghost" size="icon" title="Copy pay link" aria-label={`Copy pay link for ${who}`} onClick={() => handleCopyPayLink(invoice)}>
+            <Link2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
+        {canNotify && (
+          <Button
+            variant="ghost"
+            size="icon"
+            title={isNotifying ? "Sending notification…" : "Send notification"}
+            aria-label={`Send notification to ${who}`}
+            onClick={() => handleNotify(invoice)}
+            isLoading={isNotifying}
+          >
+            {!isNotifying && <Bell className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+        )}
+        {!canVoid && <span className="w-8 shrink-0" />}
+        {canVoid && (
+          <Button
+            variant="danger"
+            size="icon"
+            title={isVoiding ? "Deleting…" : "Delete invoice"}
+            aria-label={`Delete invoice for ${who}`}
+            onClick={() => handleVoid(invoice)}
+            isLoading={isVoiding}
+          >
+            {!isVoiding && <Trash2 className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+        )}
+      </div>
+    );
+  };
+
+  // Shown under the amount once part of it has been paid.
+  const balance = (invoice) =>
+    invoice.status === "partial" ? (
+      <p className="text-xs tabular-nums text-primary-700">Balance {formatPHP(invoiceRemaining(invoice))}</p>
+    ) : null;
+
+  const penalty = (invoice) =>
+    invoice.penalty_amount > 0 ? (
+      <span className="text-red-700">+{formatPHP(invoice.penalty_amount)}</span>
+    ) : (
+      <span className="text-slate-500">—</span>
+    );
+
   const headerActions = (
     <>
-      <Button variant="outline" size="sm" onClick={() => refetch()}>
-        <RefreshCw className="h-4 w-4" />
+      <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
+        <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
         Refresh
       </Button>
-      <Button size="sm" onClick={() => setShowGenerate(true)}>
-        <Plus className="h-4 w-4" />
-        Generate Invoices
+      <Button onClick={() => setShowGenerate(true)}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Generate invoices
       </Button>
     </>
   );
@@ -107,319 +197,126 @@ export default function InvoiceList() {
       subtitle="Filter billing runs, trigger follow-ups, and post collections directly from the invoice register."
       actions={headerActions}
     >
-      <div className="space-y-5">
-        <Card className="border-slate-200/80 shadow-sm">
-          <CardContent className="space-y-4 p-4 sm:p-5">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">Filters</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Narrow the invoice register by status or billing period.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-                <Select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} className="w-full sm:w-36">
-                  <option value="">All statuses</option>
-                  {FILTER_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {status.charAt(0).toUpperCase() + status.slice(1)}
-                    </option>
-                  ))}
-                </Select>
-                <Select value={filters.month} onChange={(event) => setFilter("month", event.target.value)} className="w-full sm:w-40">
-                  {months.map((month) => (
-                    <option key={month.v} value={month.v}>
-                      {month.l}
-                    </option>
-                  ))}
-                </Select>
-                <Select value={filters.year} onChange={(event) => setFilter("year", event.target.value)} className="w-full sm:w-32">
-                  <option value="">All years</option>
-                  {years.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </Select>
-                <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setSearchParams({}, { replace: true })}>
-                  Clear
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── MOBILE: card list ─────────────────────────────────────── */}
-        <div className="space-y-3 sm:hidden">
-          {isLoading ? (
-            [...Array(4)].map((_, index) => (
-              <Skeleton key={index} className="h-32 w-full rounded-2xl" />
-            ))
-          ) : (invoices ?? []).length === 0 ? (
-            <Card className="border-slate-200/80 shadow-sm">
-              <CardContent className="p-0">
-                <EmptyState
-                  title="No invoices found"
-                  description='Use "Generate Invoices" to create a billing run.'
-                />
-              </CardContent>
-            </Card>
-          ) : (
-            (invoices ?? []).map((invoice) => {
-              const canCollect = ["pending", "overdue", "partial"].includes(invoice.status);
-              const canNotify = ["pending", "overdue", "partial"].includes(invoice.status);
-              const canVoid = ["pending", "overdue", "partial"].includes(invoice.status);
-              const isNotifying = rowAction?.id === invoice.id && rowAction?.type === "notify" && notifying;
-              const isVoiding = rowAction?.id === invoice.id && rowAction?.type === "void" && voiding;
-              const hasActions = canCollect || canNotify || canVoid;
-
-              return (
-                <Card key={invoice.id} className="overflow-hidden border-slate-200/80 shadow-sm">
-                  <CardContent className="space-y-3 p-4">
-                    {/* Header: unit + owner + status */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-mono text-sm font-semibold text-foreground">
-                          Unit {invoice.residents?.unit_number}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {invoice.residents?.owner_name}
-                        </p>
-                      </div>
-                      <Badge status={invoice.status} />
-                    </div>
-
-                    {/* Amount + dates */}
-                    <div className="space-y-1 border-t border-slate-100 pt-3 text-xs">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          Amount due
-                        </span>
-                        <span className="text-base font-semibold text-foreground">
-                          {formatPHP(invoice.amount_due)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          Period
-                        </span>
-                        <span className="text-foreground">{invoice.period_label}</span>
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                          Due
-                        </span>
-                        <span className="text-foreground">{formatDate(invoice.due_date)}</span>
-                      </div>
-                      {invoice.penalty_amount > 0 && (
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                            Penalty
-                          </span>
-                          <span className="font-semibold text-red-500">+{formatPHP(invoice.penalty_amount)}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Actions */}
-                    {hasActions ? (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                        {canCollect && (
-                          <Button
-                            variant="blue-soft"
-                            size="sm"
-                            className="h-8 flex-1"
-                            onClick={() =>
-                              setPaymentTarget({
-                                residentId: invoice.resident_id,
-                                invoiceId: invoice.id,
-                              })
-                            }
-                          >
-                            <Coins className="h-3.5 w-3.5" />
-                            Collect
-                          </Button>
-                        )}
-                        {canCollect && invoice.payment_token && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 shrink-0 p-0"
-                            title="Copy pay link"
-                            onClick={() => handleCopyPayLink(invoice)}
-                          >
-                            <Link2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canNotify && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 shrink-0 p-0"
-                            title={isNotifying ? "Sending notification…" : "Send notification"}
-                            onClick={() => handleNotify(invoice)}
-                            disabled={isNotifying}
-                          >
-                            <Bell className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canVoid && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 shrink-0 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-                            title={isVoiding ? "Deleting…" : "Delete invoice"}
-                            onClick={() => handleVoid(invoice)}
-                            disabled={isVoiding}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="border-t border-slate-100 pt-3 text-center text-xs font-medium text-slate-400">
-                        Closed
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })
-          )}
+      <Card className="overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-3 sm:px-5 md:flex-row md:items-center md:justify-between">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Select aria-label="Filter by status" value={filters.status} onChange={(event) => setFilter("status", event.target.value)} wrapperClassName="sm:w-40">
+              <option value="">All statuses</option>
+              {FILTER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status.charAt(0).toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Filter by month" value={filters.month} onChange={(event) => setFilter("month", event.target.value)} wrapperClassName="sm:w-40">
+              {months.map((month) => (
+                <option key={month.v} value={month.v}>
+                  {month.l}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Filter by year" value={filters.year} onChange={(event) => setFilter("year", event.target.value)} wrapperClassName="sm:w-32">
+              <option value="">All years</option>
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </Select>
+            <Button variant="ghost" onClick={() => setSearchParams({}, { replace: true })} disabled={!hasFilters}>
+              Clear filters
+            </Button>
+          </div>
         </div>
 
-        {/* ── TABLET / DESKTOP: table ───────────────────────────────── */}
-        <Card className="hidden overflow-hidden border-slate-200/80 shadow-sm sm:block">
-          <CardContent className="p-0">
-            {isLoading ? (
-              <div className="space-y-3 p-5">
-                {[...Array(6)].map((_, index) => (
-                  <Skeleton key={index} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Owner</TableHead>
-                    <TableHead className="hidden md:table-cell">Period</TableHead>
-                    <TableHead>Amount Due</TableHead>
-                    <TableHead className="hidden lg:table-cell">Penalty</TableHead>
-                    <TableHead className="hidden md:table-cell">Due Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden xl:table-cell">Notified</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(invoices ?? []).length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9}>
-                        <EmptyState
-                          title="No invoices found"
-                          description='Use "Generate Invoices" to create a billing run.'
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    (invoices ?? []).map((invoice) => {
-                      const canCollect = ["pending", "overdue", "partial"].includes(invoice.status);
-                      const canNotify = ["pending", "overdue", "partial"].includes(invoice.status);
-                      const canVoid = ["pending", "overdue", "partial"].includes(invoice.status);
-                      const isNotifying = rowAction?.id === invoice.id && rowAction?.type === "notify" && notifying;
-                      const isVoiding = rowAction?.id === invoice.id && rowAction?.type === "void" && voiding;
+        {isLoading ? (
+          <ListSkeleton rows={6} label="Loading invoices" />
+        ) : error ? (
+          <ErrorState title="Could not load invoices" error={error} onRetry={refetch} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title="No invoices found"
+            description={hasFilters ? "No invoices match these filters." : 'Use "Generate invoices" to create a billing run.'}
+          />
+        ) : (
+          <>
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {rows.map((invoice) => (
+                <li key={invoice.id} className="space-y-3 px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">{invoice.residents?.owner_name}</p>
+                      <p className="text-xs text-slate-500">
+                        Unit {invoice.residents?.unit_number} · {invoice.period_label}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold tabular-nums text-slate-900">{formatPHP(invoice.amount_due)}</p>
+                      {invoice.penalty_amount > 0 && <p className="text-xs tabular-nums">{penalty(invoice)}</p>}
+                      {balance(invoice)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={invoice.status} />
+                      <span className="text-xs text-slate-500">Due {formatDate(invoice.due_date)}</span>
+                    </div>
+                    <div className="ml-auto">{rowActions(invoice)}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-                      return (
-                        <TableRow key={invoice.id}>
-                          <TableCell className="font-mono font-medium">{invoice.residents?.unit_number}</TableCell>
-                          <TableCell>{invoice.residents?.owner_name}</TableCell>
-                          <TableCell className="hidden text-muted-foreground md:table-cell">{invoice.period_label}</TableCell>
-                          <TableCell className="font-semibold">{formatPHP(invoice.amount_due)}</TableCell>
-                          <TableCell className="hidden lg:table-cell">
-                            {invoice.penalty_amount > 0 ? (
-                              <span className="text-red-500">+{formatPHP(invoice.penalty_amount)}</span>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="hidden text-muted-foreground md:table-cell">{formatDate(invoice.due_date)}</TableCell>
-                          <TableCell>
-                            <Badge status={invoice.status} />
-                          </TableCell>
-                          <TableCell className="hidden text-xs text-muted-foreground xl:table-cell">
-                            {invoice.notified_at ? formatDate(invoice.notified_at) : "-"}
-                          </TableCell>
-                          <TableCell className="py-4 text-right">
-                            <div className="flex flex-wrap items-center justify-end gap-2">
-                              {canCollect && (
-                                <Button
-                                  variant="blue-soft"
-                                  size="sm"
-                                  title="Collect payment"
-                                  onClick={() =>
-                                    setPaymentTarget({
-                                      residentId: invoice.resident_id,
-                                      invoiceId: invoice.id,
-                                    })
-                                  }
-                                >
-                                  <Coins className="h-3.5 w-3.5" />
-                                  Collect
-                                </Button>
-                              )}
-                              {canCollect && invoice.payment_token && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Copy pay link"
-                                  onClick={() => handleCopyPayLink(invoice)}
-                                >
-                                  <Link2 className="h-3.5 w-3.5" />
-                                  Pay link
-                                </Button>
-                              )}
-                              {canNotify && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Send notification"
-                                  onClick={() => handleNotify(invoice)}
-                                  disabled={isNotifying}
-                                >
-                                  <Bell className="h-3.5 w-3.5" />
-                                  {isNotifying ? "Sending..." : "Notify"}
-                                </Button>
-                              )}
-                              {canVoid && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Delete invoice"
-                                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                                  onClick={() => handleVoid(invoice)}
-                                  disabled={isVoiding}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  {isVoiding ? "Deleting..." : "Delete"}
-                                </Button>
-                              )}
-                              {!canCollect && !canNotify && !canVoid && (
-                                <span className="text-xs font-medium text-slate-400">Closed</span>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
+            <div className="hidden md:block">
+              <Table>
+                <THead>
+                  <tr>
+                    <Th>Resident</Th>
+                    <Th className="hidden xl:table-cell">Period</Th>
+                    <Th className="text-right">Amount due</Th>
+                    <Th className="hidden text-right 2xl:table-cell">Penalty</Th>
+                    <Th className="hidden xl:table-cell">Due date</Th>
+                    <Th>Status</Th>
+                    <Th className="hidden 2xl:table-cell">Notified</Th>
+                    <Th className="text-right">Actions</Th>
+                  </tr>
+                </THead>
+                <TBody>
+                  {rows.map((invoice) => (
+                    <Tr key={invoice.id}>
+                      <Td>
+                        <p className="font-medium text-slate-900">{invoice.residents?.owner_name}</p>
+                        <p className="text-xs text-slate-500">
+                          Unit {invoice.residents?.unit_number}
+                          <span className="xl:hidden"> · {invoice.period_label}</span>
+                        </p>
+                        <p className="whitespace-nowrap text-xs text-slate-500 xl:hidden">Due {formatDate(invoice.due_date)}</p>
+                      </Td>
+                      <Td className="hidden whitespace-nowrap text-slate-600 xl:table-cell">{invoice.period_label}</Td>
+                      <Td className="whitespace-nowrap text-right tabular-nums">
+                        <p className="font-medium text-slate-900">{formatPHP(invoice.amount_due)}</p>
+                        {invoice.penalty_amount > 0 && <p className="text-xs 2xl:hidden">{penalty(invoice)}</p>}
+                        {balance(invoice)}
+                      </Td>
+                      <Td className="hidden whitespace-nowrap text-right tabular-nums 2xl:table-cell">{penalty(invoice)}</Td>
+                      <Td className="hidden whitespace-nowrap text-slate-600 xl:table-cell">{formatDate(invoice.due_date)}</Td>
+                      <Td>
+                        <StatusBadge status={invoice.status} />
+                      </Td>
+                      <Td className="hidden whitespace-nowrap text-slate-600 2xl:table-cell">
+                        {invoice.notified_at ? formatDate(invoice.notified_at) : "—"}
+                      </Td>
+                      <Td className="text-right">{rowActions(invoice)}</Td>
+                    </Tr>
+                  ))}
+                </TBody>
               </Table>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </div>
+          </>
+        )}
+        {invoices && <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} noun="invoices" />}
+      </Card>
 
       <GenerateInvoicesModal open={showGenerate} onClose={() => setShowGenerate(false)} />
       <RecordPaymentModal

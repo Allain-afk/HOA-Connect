@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Copy, KeyRound, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { Copy, KeyRound } from "lucide-react";
 import { Button } from "../../components/ui/Button";
-import { FormField, Input } from "../../components/ui/Form";
-import { Modal } from "../../components/ui/Modal";
+import { Callout } from "../../components/ui/Callout";
+import { Field, Input } from "../../components/ui/Form";
+import { Modal, ModalActions } from "../../components/ui/Modal";
 import { useProvisionResidentAccess } from "./useResidents";
 
 function createInitialForm(resident) {
@@ -53,105 +54,65 @@ export function ResidentAccessModal({ open, onClose, resident }) {
     }
   };
 
-  const title = result && !result.error ? "Resident Access Ready" : "Create Resident Access";
+  const title = result && !result.error ? "Resident access ready" : "Create resident access";
+
+  const credential = (label, value, copyLabel, mono) => (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <p className={`mt-0.5 break-all text-sm font-medium text-slate-900 ${mono ? "font-mono" : ""}`}>{value}</p>
+      </div>
+      <Button variant="secondary" size="sm" onClick={() => handleCopy(value, copyLabel)} aria-label={`Copy ${copyLabel.toLowerCase()}`}>
+        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        Copy
+      </Button>
+    </div>
+  );
 
   return (
     <Modal open={open} onClose={handleClose} title={title} size="sm">
       {result && !result.error ? (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-emerald-900">
-                  Portal access is ready for {resident.owner_name}.
-                </p>
-                <p className="mt-1 text-sm text-emerald-800">
-                  No email was sent. Use the resident email and temporary password below to test sign in right away.
-                </p>
-              </div>
-            </div>
+          <Callout tone="success">
+            <p className="font-semibold">Portal access is ready for {resident.owner_name}.</p>
+            <p className="mt-0.5">
+              No email was sent. Use the resident email and temporary password below to test sign in right away.
+            </p>
+          </Callout>
+
+          <div className="divide-y divide-slate-200 rounded-md border border-slate-200">
+            {credential("Email", result.email, "Email")}
+            {credential("Temporary password", result.temporary_password, "Password", true)}
           </div>
 
-          <div className="space-y-3">
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Email
-                  </p>
-                  <p className="mt-1 truncate text-sm font-medium text-slate-900">{result.email}</p>
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => handleCopy(result.email, "Email")}>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy
-                </Button>
-              </div>
-            </div>
+          <p className="text-xs font-medium text-primary-700 empty:hidden" aria-live="polite">{copyMessage}</p>
 
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Temporary Password
-                  </p>
-                  <p className="mt-1 font-mono text-sm font-semibold text-slate-900">
-                    {result.temporary_password}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleCopy(result.temporary_password, "Password")}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {copyMessage && <p className="text-xs font-medium text-blue-600">{copyMessage}</p>}
-
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          <Callout tone="warning">
             This 12-character test password is shown once from the admin console. No notification email is sent.
-          </div>
+          </Callout>
 
-          <Button type="button" onClick={handleClose} className="w-full">
-            Close
-          </Button>
+          <ModalActions>
+            <Button onClick={handleClose}>Close</Button>
+          </ModalActions>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <p className="text-sm font-semibold text-slate-900">{resident.owner_name}</p>
-            <p className="mt-1 text-xs uppercase tracking-[0.2em] text-slate-400">
-              Unit {resident.unit_number}
-            </p>
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            Create a resident login linked to the selected unit. No email will be sent. The resident can sign in immediately with the generated test password.
+          <p className="text-sm text-slate-600">
+            Create a resident login linked to <strong className="font-semibold text-slate-900">Unit {resident.unit_number}</strong> ({resident.owner_name}).
+            The resident can sign in immediately with the generated test password.
           </p>
 
-          <FormField label="Resident email">
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(event) => setForm({ ...form, email: event.target.value })}
-                placeholder="resident@example.com"
-                className="pl-9"
-                required
-              />
-            </div>
-          </FormField>
+          <Field label="Resident email">
+            <Input
+              type="email"
+              value={form.email}
+              onChange={(event) => setForm({ ...form, email: event.target.value })}
+              placeholder="resident@example.com"
+              required
+            />
+          </Field>
 
-          <FormField label="Full name">
+          <Field label="Full name">
             <Input
               type="text"
               value={form.fullName}
@@ -159,27 +120,23 @@ export function ResidentAccessModal({ open, onClose, resident }) {
               placeholder="Resident full name"
               required
             />
-          </FormField>
+          </Field>
 
-          {result?.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
-              {result.error}
-            </div>
-          )}
+          {result?.error && <Callout tone="danger">{result.error}</Callout>}
 
-          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
+          <Callout>
             A 12-character alphanumeric test password will be generated once and linked to this resident&apos;s unit record. No email will be sent.
-          </div>
+          </Callout>
 
-          <div className="flex gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={handleClose} className="flex-1">
+          <ModalActions>
+            <Button variant="secondary" onClick={handleClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending} className="flex-1">
-              {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-              {isPending ? "Creating..." : "Create Access"}
+            <Button type="submit" isLoading={isPending}>
+              {!isPending && <KeyRound className="h-4 w-4" aria-hidden="true" />}
+              {isPending ? "Creating..." : "Create access"}
             </Button>
-          </div>
+          </ModalActions>
         </form>
       )}
     </Modal>

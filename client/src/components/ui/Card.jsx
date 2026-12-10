@@ -1,39 +1,18 @@
 import { cn } from "../../lib/utils";
+import { surface } from "./tokens";
 
-export function Card({ className, children, ...props }) {
+export function Card({ className, ...props }) {
+  return <section className={cn(surface, "min-w-0", className)} {...props} />;
+}
+
+export function CardHeader({ title, description, action, className }) {
   return (
-    <div
-      className={cn(
-        "rounded-xl border border-border bg-card shadow-card transition-all duration-200",
-        className
-      )}
-      {...props}
-    >
-      {children}
+    <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5", className)}>
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        {description && <p className="mt-0.5 text-[13px] text-slate-500">{description}</p>}
+      </div>
+      {action}
     </div>
   );
-}
-
-export function CardHeader({ className, children, ...props }) {
-  return <div className={cn("flex flex-col space-y-1 p-5 pb-3", className)} {...props}>{children}</div>;
-}
-
-export function CardTitle({ className, children, ...props }) {
-  return (
-    <h3 className={cn("text-sm font-semibold leading-tight text-foreground", className)} {...props}>
-      {children}
-    </h3>
-  );
-}
-
-export function CardDescription({ className, children, ...props }) {
-  return <p className={cn("text-xs text-muted-foreground", className)} {...props}>{children}</p>;
-}
-
-export function CardContent({ className, children, ...props }) {
-  return <div className={cn("p-5 pt-0", className)} {...props}>{children}</div>;
-}
-
-export function CardFooter({ className, children, ...props }) {
-  return <div className={cn("flex items-center p-5 pt-0", className)} {...props}>{children}</div>;
 }
