@@ -16,7 +16,7 @@ export function usePayments(filters = {}) {
     queryFn: async () => {
       let query = supabase
         .from("payments")
-        .select("*, residents(unit_number, owner_name), invoices(period_label, total_due)", { count: "exact" })
+        .select("*, residents!payments_resident_id_fkey(unit_number, owner_name), invoices!payments_invoice_id_fkey(period_label, total_due)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
         .order("paid_at", { ascending: false })
         .range(from, to);
@@ -38,7 +38,7 @@ export function useRecordPayment() {
     mutationFn: async (payment) => {
       const { data: invoice, error: invoiceError } = await supabase
         .from("invoices")
-        .select("id, hoa_id, resident_id, status, total_due, payments(amount_paid)")
+        .select("id, hoa_id, resident_id, status, total_due, payments!payments_invoice_id_fkey(amount_paid)")
         .eq("id", payment.invoice_id)
         .single();
 

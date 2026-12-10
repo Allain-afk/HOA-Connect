@@ -12,7 +12,7 @@ const SELECT = `
   admin_response_at,
   created_at,
   updated_at,
-  resident:residents (
+  resident:residents!maintenance_requests_resident_id_fkey (
     id,
     unit_number,
     owner_name,

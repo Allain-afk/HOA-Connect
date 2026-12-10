@@ -6,6 +6,7 @@
 //   * already-paid invoices are idempotent no-ops
 //   * service role is used server-side; never exposed to the browser
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readObject, stringFields, mockPaymentsAllowed } from "../_shared/security.ts";
 
 // Production + local dev origins. Anything else gets a same-origin response
 // (no Access-Control-Allow-Origin header) so the browser blocks the request.
@@ -58,7 +59,8 @@ Deno.serve(async (request) => {
 
   let body: { token?: string; action?: string; method?: string };
   try {
-    body = await request.json();
+    body = await readObject(request);
+    if (!body || !stringFields(body, ["token", "action", "method"])) throw new Error("Invalid body");
   } catch {
     return jsonResponse(request, { ok: false, error: "Invalid JSON body." }, 400);
   }
@@ -79,10 +81,14 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
+  if (!await mockPaymentsAllowed(sb)) {
+    return jsonResponse(request, { ok: false, error: "Demo checkout is disabled. Contact your HOA office to record a payment." }, 403);
+  }
+
   const { data: invoice, error: invoiceError } = await sb
     .from("invoices")
     .select(
-      "id, hoa_id, resident_id, period_label, total_due, status, due_date, residents(unit_number, owner_name)"
+      "id, hoa_id, resident_id, period_label, total_due, status, due_date, residents!invoices_resident_id_fkey(unit_number, owner_name)"
     )
     .eq("payment_token", token)
     .maybeSingle();

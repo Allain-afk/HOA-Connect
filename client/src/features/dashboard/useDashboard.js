@@ -39,7 +39,7 @@ export function useDashboardDelinquents(limit) {
     queryFn: async () => {
       let query = supabase
         .from("invoices")
-        .select("id, total_due, due_date, period_label, residents(id, unit_number, owner_name, phone, email)")
+        .select("id, total_due, due_date, period_label, residents!invoices_resident_id_fkey(id, unit_number, owner_name, phone, email)")
         .eq("hoa_id", profile.hoa_id)
         .in("status", ["overdue", "partial"])
         .order("due_date", { ascending: true });
@@ -61,7 +61,7 @@ export function useDashboardRecent(limit = 10) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("payments")
-        .select("id, amount_paid, payment_method, paid_at, residents(unit_number, owner_name), invoices(period_label)")
+        .select("id, amount_paid, payment_method, paid_at, residents!payments_resident_id_fkey(unit_number, owner_name), invoices!payments_invoice_id_fkey(period_label)")
         .eq("hoa_id", profile.hoa_id)
         .order("paid_at", { ascending: false })
         .limit(limit);

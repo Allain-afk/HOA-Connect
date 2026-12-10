@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readObject, stringFields, mockPaymentsAllowed } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,6 +22,7 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
     headers: {
       ...corsHeaders,
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -59,7 +61,8 @@ Deno.serve(async (request) => {
 
   let payload: MockPayRequest;
   try {
-    payload = await request.json();
+    payload = await readObject(request);
+    if (!payload || !stringFields(payload, ["invoice_id", "provider", "mock_reference"])) throw new Error("Invalid body");
   } catch (_error) {
     return jsonResponse({ error: "Invalid JSON body." }, 400);
   }
@@ -91,6 +94,10 @@ Deno.serve(async (request) => {
 
   if (authError || !user) {
     return jsonResponse({ error: "You must be signed in to confirm payment." }, 401);
+  }
+
+  if (!await mockPaymentsAllowed(serviceClient)) {
+    return jsonResponse({ error: "Demo checkout is disabled. Contact your HOA office to record a payment." }, 403);
   }
 
   const { data: resident, error: residentError } = await serviceClient

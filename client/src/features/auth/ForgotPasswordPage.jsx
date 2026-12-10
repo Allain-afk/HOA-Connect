@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Building2, ArrowLeft, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
@@ -7,8 +7,8 @@ import { Button } from "../../components/ui/Button";
 import { Input, FormField } from "../../components/ui/Form";
 
 export default function ForgotPasswordPage() {
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -17,19 +17,15 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      const { data, error: rpcError } = await supabase.rpc("email_exists", {
-        email_in: email.trim(),
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: new URL("/reset-password", window.location.origin).href,
       });
-      if (rpcError) throw rpcError;
-      if (!data) {
-        setError("No account found with that email.");
-        return;
-      }
-      navigate("/reset-password", { state: { email: email.trim() } });
+      if (recoveryError) throw recoveryError;
+      setSent(true);
     } catch (err) {
       const msg = err.message ?? "Something went wrong. Please try again.";
       setError(msg);
-      toast.error("Lookup failed", { description: msg });
+      toast.error("Recovery request failed", { description: msg });
     } finally {
       setLoading(false);
     }
@@ -70,34 +66,40 @@ export default function ForgotPasswordPage() {
 
           <h1 className="text-2xl font-semibold text-foreground tracking-tight">Forgot your password?</h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Enter your email and we'll take you to a screen where you can set a new password.
+            Enter your email and we'll send you a one-time link to set a new password.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-            <FormField label="Email">
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@myhoa.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                autoFocus
-              />
-            </FormField>
+          {sent ? (
+            <div role="status" className="mt-7 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-sm text-emerald-800">
+              If an account exists for that email, a recovery link is on its way. Check your inbox and spam folder.
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              <FormField label="Email">
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="you@myhoa.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  autoFocus
+                />
+              </FormField>
 
-            {error && (
-              <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700 flex items-start gap-2">
-                <span className="shrink-0 mt-0.5">⚠️</span>
-                {error}
-              </div>
-            )}
+              {error && (
+                <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2.5 text-sm text-red-700 flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5">⚠️</span>
+                  {error}
+                </div>
+              )}
 
-            <Button type="submit" className="w-full h-10 font-medium" isLoading={loading}>
-              Continue
-            </Button>
-          </form>
+              <Button type="submit" className="w-full h-10 font-medium" isLoading={loading}>
+                Send recovery link
+              </Button>
+            </form>
+          )}
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Remembered it?{" "}
