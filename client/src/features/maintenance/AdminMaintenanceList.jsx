@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Wrench, Clock, CheckCircle2, XCircle, MessageSquare, Hammer, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "../../components/layout/AppShell";
@@ -62,14 +62,6 @@ function MaintenanceDetailModal({ request, open, onClose }) {
   const { mutateAsync, isPending } = useUpdateMaintenanceRequest();
   const [status, setStatus] = useState(request?.status ?? "open");
   const [response, setResponse] = useState(request?.admin_response ?? "");
-
-  // Reset form when modal opens for a different request
-  useEffect(() => {
-    if (request) {
-      setStatus(request.status ?? "open");
-      setResponse(request.admin_response ?? "");
-    }
-  }, [request?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!request) return null;
 
@@ -361,6 +353,7 @@ export default function AdminMaintenanceList() {
       </div>
 
       <MaintenanceDetailModal
+        key={selected?.id ?? "none"}
         request={selected}
         open={!!selected}
         onClose={() => setSelectedId(null)}
