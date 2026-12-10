@@ -61,6 +61,7 @@ export default {
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],
+        display: ['"Plus Jakarta Sans"', "Inter", "system-ui", "sans-serif"],
       },
       backgroundImage: {
         "gradient-blue":      "linear-gradient(135deg, #2563eb 0%, #3b82f6 50%, #60a5fa 100%)",
@@ -73,6 +74,7 @@ export default {
         "blue-md":  "0 4px 16px -2px rgb(37 99 235 / 0.18), 0 2px 8px -2px rgb(37 99 235 / 0.10)",
         "blue-lg":  "0 10px 40px -4px rgb(37 99 235 / 0.22), 0 4px 16px -4px rgb(37 99 235 / 0.14)",
         "card":     "0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06)",
+        "elevated": "0 24px 48px -24px rgb(15 23 42 / 0.22), 0 2px 6px -2px rgb(15 23 42 / 0.08)",
         "card-hover": "0 8px 24px -4px rgb(37 99 235 / 0.14), 0 2px 8px -2px rgb(0 0 0 / 0.06)",
       },
       keyframes: {

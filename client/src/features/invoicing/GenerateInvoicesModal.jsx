@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Loader2, Zap } from "lucide-react";
-import { Modal } from "../../components/ui/Modal";
+import { Zap } from "lucide-react";
+import { Modal, ModalActions } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
-import { FormField, Input, Select } from "../../components/ui/Form";
+import { Callout } from "../../components/ui/Callout";
+import { Field, Input, Select } from "../../components/ui/Form";
 import { useGenerateInvoices } from "./useInvoices";
 import { useActiveResidents } from "../residents/useResidents";
 
@@ -67,13 +68,13 @@ export function GenerateInvoicesModal({ open, onClose }) {
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title="Generate Monthly Invoices" size="sm">
+    <Modal open={open} onClose={handleClose} title="Generate monthly invoices" size="sm">
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-slate-600">
           Create a billing run for one resident or all active residents. Duplicate invoices for the same month are skipped automatically for the selected scope.
         </p>
 
-        <FormField label="Send to">
+        <Field label="Send to">
           <Select value={residentId} onChange={(event) => setResidentId(event.target.value)}>
             <option value={ALL_ACTIVE_RESIDENTS}>All active residents</option>
             {(residents ?? []).map((resident) => (
@@ -82,10 +83,10 @@ export function GenerateInvoicesModal({ open, onClose }) {
               </option>
             ))}
           </Select>
-        </FormField>
+        </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Month">
+          <Field label="Month">
             <Select
               value={month}
               onChange={(event) => {
@@ -102,8 +103,8 @@ export function GenerateInvoicesModal({ open, onClose }) {
                 </option>
               ))}
             </Select>
-          </FormField>
-          <FormField label="Year">
+          </Field>
+          <Field label="Year">
             <Select
               value={year}
               onChange={(event) => {
@@ -120,62 +121,55 @@ export function GenerateInvoicesModal({ open, onClose }) {
                 </option>
               ))}
             </Select>
-          </FormField>
+          </Field>
         </div>
 
-        <FormField label="Due Date Rule">
+        <Field label="Due date rule">
           <Select value={dueDateMode} onChange={(event) => setDueDateMode(event.target.value)}>
             <option value="resident_default">Use resident default due day</option>
             <option value="custom">Set one custom due date for this run</option>
           </Select>
-        </FormField>
+        </Field>
 
         {dueDateMode === "custom" ? (
-          <FormField label="Custom Due Date">
+          <Field label="Custom due date">
             <Input
               type="date"
               value={customDueDate}
               onChange={(event) => setCustomDueDate(event.target.value)}
               required
             />
-          </FormField>
+          </Field>
         ) : (
-          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-700">
+          <Callout>
             {selectedResident
               ? `This run will use Unit ${selectedResident.unit_number}'s saved default due day: ${previewDueDay}.`
               : "Each resident will use their saved default due day (1-28)."}
-          </div>
+          </Callout>
         )}
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-          <strong>Penalty rule:</strong> A fixed PHP 5.00 penalty is applied to overdue
-          invoices from previous periods.
-        </div>
+        <Callout tone="warning">
+          <strong>Penalty rule:</strong> A fixed PHP 5.00 penalty is applied to overdue invoices from previous periods.
+        </Callout>
 
         {result && !result.error && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+          <Callout tone="success">
             Generated <strong>{result.created}</strong> invoices for <strong>{result.scopeLabel}</strong>.
-            {result.skipped > 0 && (
-              <span> {result.skipped} already existed and were skipped.</span>
-            )}
-          </div>
+            {result.skipped > 0 && <span> {result.skipped} already existed and were skipped.</span>}
+          </Callout>
         )}
 
-        {result?.error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
-            {result.error}
-          </div>
-        )}
+        {result?.error && <Callout tone="danger">{result.error}</Callout>}
 
-        <div className="flex gap-2 pt-1">
-          <Button variant="outline" onClick={handleClose} className="flex-1">
+        <ModalActions>
+          <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
-          <Button onClick={handleGenerate} disabled={isPending} className="flex-1">
-            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+          <Button onClick={handleGenerate} isLoading={isPending}>
+            {!isPending && <Zap className="h-4 w-4" aria-hidden="true" />}
             {isPending ? "Generating..." : "Generate"}
           </Button>
-        </div>
+        </ModalActions>
       </div>
     </Modal>
   );

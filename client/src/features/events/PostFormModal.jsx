@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Modal } from "../../components/ui/Modal";
+import { Modal, ModalActions } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
-import { Input, Select, Textarea, FormField } from "../../components/ui/Form";
+import { Input, Select, Textarea, Field } from "../../components/ui/Form";
+import { focusRing } from "../../components/ui/tokens";
 import { useCreatePost, useUpdatePost } from "./useCommunityPosts";
 import {
   KIND_EVENT,
@@ -115,14 +116,14 @@ export function PostFormModal({ open, onClose, post }) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? "Edit Post" : "New Post"} size="lg">
+    <Modal open={open} onClose={onClose} title={isEdit ? "Edit post" : "New post"} size="lg">
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Kind toggle. Disabled in edit mode — see spec §6.2 for why. */}
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-foreground/80 mb-1.5">
+          <p id="post-type-label" className="mb-1.5 text-[13px] font-medium text-slate-700">
             Type
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div role="group" aria-labelledby="post-type-label" className="grid grid-cols-2 gap-2">
             {KIND_OPTIONS.map((opt) => {
               const active = form.kind === opt.value;
               return (
@@ -130,12 +131,13 @@ export function PostFormModal({ open, onClose, post }) {
                   key={opt.value}
                   type="button"
                   disabled={isEdit}
+                  aria-pressed={active}
                   onClick={() => setForm((p) => ({ ...p, kind: opt.value }))}
                   className={
-                    "rounded-lg border px-3 py-2 text-sm font-medium transition-all " +
+                    `h-9 rounded-md border px-3 text-sm font-medium transition-colors ${focusRing} ` +
                     (active
-                      ? "border-primary-600 bg-primary-50 text-primary-700 shadow-sm"
-                      : "border-slate-200 bg-white text-muted-foreground hover:border-primary-200") +
+                      ? "border-primary-600 bg-primary-50 text-primary-700"
+                      : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50") +
                     (isEdit ? " opacity-60 cursor-not-allowed" : " cursor-pointer")
                   }
                 >
@@ -145,22 +147,22 @@ export function PostFormModal({ open, onClose, post }) {
             })}
           </div>
           {isEdit && (
-            <p className="text-[11px] text-muted-foreground mt-1.5">
+            <p className="mt-1.5 text-xs text-slate-500">
               Type can't be changed after creating a post. Delete and create a new one instead.
             </p>
           )}
         </div>
 
-        <FormField label="Title" error={errors.title}>
+        <Field label="Title" error={errors.title}>
           <Input
             ref={titleRef}
             value={form.title}
             onChange={setField("title")}
             placeholder={isEvent ? "e.g. Pool party" : "e.g. Water shut-off Sat 9am–1pm"}
           />
-        </FormField>
+        </Field>
 
-        <FormField label={isEvent ? "Description (optional)" : "Message"}>
+        <Field label={isEvent ? "Description" : "Message"} optional={isEvent}>
           <Textarea
             rows={4}
             value={form.description}
@@ -171,72 +173,72 @@ export function PostFormModal({ open, onClose, post }) {
                 : "What do residents need to know?"
             }
           />
-        </FormField>
+        </Field>
 
         {isEvent && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <FormField label="Start date" error={errors.event_start}>
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              <Field label="Start date" error={errors.event_start}>
                 <Input
                   type="date"
                   value={form.startDate}
                   onChange={setField("startDate")}
                 />
-              </FormField>
-              <FormField label="Start time">
+              </Field>
+              <Field label="Start time">
                 <Input
                   type="time"
                   value={form.startTime}
                   onChange={setField("startTime")}
                 />
-              </FormField>
+              </Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <FormField label="End date (optional)" error={errors.event_end}>
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              <Field label="End date" optional error={errors.event_end}>
                 <Input
                   type="date"
                   value={form.endDate}
                   onChange={setField("endDate")}
                 />
-              </FormField>
-              <FormField label="End time (optional)">
+              </Field>
+              <Field label="End time" optional>
                 <Input
                   type="time"
                   value={form.endTime}
                   onChange={setField("endTime")}
                 />
-              </FormField>
+              </Field>
             </div>
 
-            <FormField label="Location (optional)">
+            <Field label="Location" optional>
               <Input
                 value={form.location}
                 onChange={setField("location")}
                 placeholder="e.g. Pool deck"
               />
-            </FormField>
+            </Field>
           </>
         )}
 
         {isEdit && (
-          <FormField label="Status">
+          <Field label="Status">
             <Select value={form.status} onChange={setField("status")}>
               {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </Select>
-          </FormField>
+          </Field>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+        <ModalActions>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
-          <Button type="submit" isLoading={pending} disabled={pending}>
+          <Button type="submit" isLoading={pending}>
             {isEdit ? "Save changes" : "Create post"}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

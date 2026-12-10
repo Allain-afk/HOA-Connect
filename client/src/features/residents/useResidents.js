@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { fetchAll } from "../../lib/fetchAll";
+import { ilikeAny } from "../../lib/search";
 import { invokeSupabaseFunction, supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 
@@ -21,7 +23,8 @@ export function useResidents(filters = {}) {
         .range(from, to);
 
       if (filters.status) query = query.eq("status", filters.status);
-      if (filters.search) query = query.or(`owner_name.ilike.%${filters.search}%,unit_number.ilike.%${filters.search}%`);
+      const search = ilikeAny(["owner_name", "unit_number", "email"], filters.search ?? "");
+      if (search) query = query.or(search);
 
       const { data, error, count } = await query;
       if (error) throw error;
@@ -144,22 +147,56 @@ export function useDeactivateResident() {
   });
 }
 
+// Counts across the whole directory, not just the page on screen.
+export function useResidentStats() {
+  const { profile } = useAuthStore();
+
+  return useQuery({
+    queryKey: ["residents", "stats", profile?.hoa_id],
+    queryFn: async () => {
+      const count = () => supabase.from("residents").select("id", { count: "exact", head: true }).eq("hoa_id", profile.hoa_id);
+      const results = await Promise.all([count(), count().eq("status", "active"), count().not("user_id", "is", null)]);
+      const failed = results.find((result) => result.error);
+      if (failed) throw failed.error;
+      const [total, active, withAccess] = results.map((result) => result.count);
+      return { total, active, withAccess };
+    },
+    enabled: !!profile?.hoa_id,
+  });
+}
+
+// Every resident, for pickers that must not stop at the first page.
+export function useResidentOptions({ enabled = true } = {}) {
+  const { profile } = useAuthStore();
+
+  return useQuery({
+    queryKey: ["residents", "options", profile?.hoa_id],
+    queryFn: () =>
+      fetchAll(() =>
+        supabase
+          .from("residents")
+          .select("id, unit_number, owner_name, status")
+          .eq("hoa_id", profile.hoa_id)
+          .order("unit_number")
+      ),
+    enabled: !!profile?.hoa_id && enabled,
+  });
+}
+
 export function useActiveResidents() {
   const { profile } = useAuthStore();
 
   return useQuery({
     queryKey: ["residents", "active", profile?.hoa_id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("residents")
-        .select("id, unit_number, owner_name, email, status, user_id, default_due_day")
-        .eq("hoa_id", profile.hoa_id)
-        .eq("status", "active")
-        .order("unit_number");
-
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () =>
+      fetchAll(() =>
+        supabase
+          .from("residents")
+          .select("id, unit_number, owner_name, email, status, user_id, default_due_day")
+          .eq("hoa_id", profile.hoa_id)
+          .eq("status", "active")
+          .order("unit_number")
+      ),
     enabled: !!profile?.hoa_id,
   });
 }
@@ -176,7 +213,7 @@ export function useProvisionResidentAccess() {
       }),
     onSuccess: () => {
       toast.success("Portal access provisioned", {
-        description: "Credentials have been sent to the resident's email.",
+        description: "Share the temporary credentials with the resident through your HOA’s approved channel.",
       });
       qc.invalidateQueries({ queryKey: ["residents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

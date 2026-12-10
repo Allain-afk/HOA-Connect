@@ -1,39 +1,55 @@
+import { useEffect } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Button } from "./Button";
+import { focusRing } from "./tokens";
 
-export function Modal({ open, onClose, title, children, className, size = "md" }) {
-  const sizeClass = {
-    sm: "max-w-sm",
-    md: "max-w-lg",
-    lg: "max-w-2xl",
-    xl: "max-w-4xl",
-  }[size];
+const SIZES = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl" };
+
+// Bottom sheet on phones, centred dialog from sm up. The body scrolls; the title stays.
+export function Modal({ open, onClose, title, description, size = "md", children }) {
+  // Some pages remount a dialog when it closes, so return focus to the opener ourselves.
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    return () => {
+      window.setTimeout(() => {
+        if (document.activeElement === document.body && opener?.isConnected) opener.focus();
+      }, 0);
+    };
+  }, [open]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={(val) => !val && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Overlay className="fixed inset-0 z-[60] bg-slate-900/50" />
         <Dialog.Content
+          {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "fixed left-[50%] top-[50%] z-50 w-full translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-card shadow-2xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-xl",
-            sizeClass,
-            className
+            "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92dvh] flex-col rounded-t-xl border border-slate-200 bg-white shadow-elevated focus:outline-none",
+            "sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
+            SIZES[size]
           )}
         >
-          <div className="flex items-center justify-between p-5 border-b border-border">
-            <Dialog.Title className="text-base font-semibold">{title}</Dialog.Title>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" className="h-7 w-7">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Button>
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+            <div className="min-w-0">
+              <Dialog.Title className="text-base font-semibold text-slate-900">{title}</Dialog.Title>
+              {description && <Dialog.Description className="mt-1 text-sm text-slate-500">{description}</Dialog.Description>}
+            </div>
+            <Dialog.Close
+              className={cn("-mr-1 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900", focusRing)}
+              aria-label="Close dialog"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
           </div>
-          <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
+          <div className="overflow-y-auto px-5 py-5">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+export function ModalActions({ children }) {
+  return <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">{children}</div>;
 }

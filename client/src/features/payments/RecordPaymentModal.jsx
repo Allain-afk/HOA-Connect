@@ -1,29 +1,18 @@
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { Badge } from "../../components/ui/Badge";
+import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
+import { Callout } from "../../components/ui/Callout";
+import { Field, Input, Select, Textarea } from "../../components/ui/Form";
 import { sortInvoicesByClosestPeriod } from "../../lib/invoiceSelection";
-import { Modal } from "../../components/ui/Modal";
+import { Modal, ModalActions } from "../../components/ui/Modal";
+import { invoicePaid as getInvoicePaidSoFar, invoiceRemaining as getInvoiceRemainingDue } from "../../lib/billing";
 import { formatPHP } from "../../lib/formatters";
 import { useAuthStore } from "../../store/authStore";
-import { useInvoices } from "../invoicing/useInvoices";
-import { useResidents } from "../residents/useResidents";
+import { useOpenInvoices } from "../invoicing/useInvoices";
+import { useResidentOptions } from "../residents/useResidents";
 import { useRecordPayment } from "./usePayments";
 
 const METHODS = ["cash", "gcash", "maya", "bpi", "bank_transfer", "paymongo", "xendit", "other"];
-
-function getInvoicePaidSoFar(invoice) {
-  return (invoice?.payments ?? []).reduce((sum, payment) => {
-    return sum + Number(payment?.amount_paid ?? 0);
-  }, 0);
-}
-
-function getInvoiceRemainingDue(invoice) {
-  const totalDue = Number(invoice?.total_due ?? 0);
-  const paidSoFar = getInvoicePaidSoFar(invoice);
-  return Math.max(totalDue - paidSoFar, 0);
-}
 
 function createDefaultForm(defaultResidentId = "", defaultInvoiceId = "") {
   return {
@@ -46,23 +35,13 @@ export function RecordPaymentModal({
   const [form, setForm] = useState(() => createDefaultForm(defaultResidentId, defaultInvoiceId));
   const [error, setError] = useState("");
 
-  const { data: residentsResponse } = useResidents();
-  const residents = residentsResponse?.data;
-  
-  const { data: invoicesResponse } = useInvoices(
-    form.resident_id ? { residentId: form.resident_id } : {},
-    { enabled: !!form.resident_id }
-  );
-  const invoices = invoicesResponse?.data;
-  
+  const { data: residents } = useResidentOptions({ enabled: open });
+  const { data: invoices } = useOpenInvoices(open ? form.resident_id : "");
+
   const { mutate: record, isPending } = useRecordPayment();
 
   const unpaidInvoices = useMemo(
-    () =>
-      (invoices ?? []).filter((invoice) =>
-        ["pending", "overdue", "partial"].includes(invoice.status) &&
-        getInvoiceRemainingDue(invoice) > 0
-      ),
+    () => (invoices ?? []).filter((invoice) => getInvoiceRemainingDue(invoice) > 0),
     [invoices]
   );
   const sortedUnpaidInvoices = useMemo(
@@ -127,9 +106,9 @@ export function RecordPaymentModal({
   });
 
   return (
-    <Modal open={open} onClose={onClose} title="Record Payment" size="md">
+    <Modal open={open} onClose={onClose} title="Record payment" size="md">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <FormField label="Resident">
+        <Field label="Resident">
           <Select
             value={form.resident_id}
             onChange={(event) =>
@@ -144,17 +123,18 @@ export function RecordPaymentModal({
           >
             <option value="">- Select resident -</option>
             {(residents ?? [])
-              .filter((resident) => resident.status === "active")
+              // Keep a preselected resident even if inactive, so their balance can be collected.
+              .filter((resident) => resident.status === "active" || resident.id === defaultResidentId)
               .map((resident) => (
                 <option key={resident.id} value={resident.id}>
                   Unit {resident.unit_number} - {resident.owner_name}
                 </option>
               ))}
           </Select>
-        </FormField>
+        </Field>
 
         {form.resident_id && (
-          <FormField label="Invoice">
+          <Field label="Invoice">
             <Select
               value={selectedInvoiceId}
               onChange={(event) =>
@@ -169,50 +149,50 @@ export function RecordPaymentModal({
                 </option>
               ))}
             </Select>
-          </FormField>
+          </Field>
         )}
 
         {selectedInvoice && (
-          <div className="space-y-1 rounded-lg bg-muted px-3 py-2.5 text-xs">
+          <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] tabular-nums">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Invoice total</span>
+              <span className="text-slate-600">Invoice total</span>
               <span className="font-semibold">{formatPHP(selectedInvoice.total_due)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Paid so far</span>
-              <span className="font-semibold text-emerald-600">{formatPHP(selectedInvoicePaidSoFar)}</span>
+              <span className="text-slate-600">Paid so far</span>
+              <span className="font-semibold text-teal-700">{formatPHP(selectedInvoicePaidSoFar)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Remaining due</span>
-              <span className="font-semibold text-amber-600">{formatPHP(selectedInvoiceRemaining)}</span>
+              <span className="text-slate-600">Remaining due</span>
+              <span className="font-semibold text-amber-700">{formatPHP(selectedInvoiceRemaining)}</span>
             </div>
             {selectedInvoice.penalty_amount > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Penalty included</span>
-                <span className="text-red-500">{formatPHP(selectedInvoice.penalty_amount)}</span>
+                <span className="text-slate-600">Penalty included</span>
+                <span className="text-red-700">{formatPHP(selectedInvoice.penalty_amount)}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Status</span>
-              <Badge status={selectedInvoice.status} />
+              <span className="text-slate-600">Status</span>
+              <StatusBadge status={selectedInvoice.status} />
             </div>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Amount Paid (PHP)">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+          <Field label="Amount paid (PHP)">
             <Input
               id="amount_paid"
               type="number"
-              min="1"
+              min="0.01"
               step="0.01"
               placeholder="0.00"
               required
               value={displayedAmount}
               onChange={(event) => setForm({ ...form, amount_paid: event.target.value })}
             />
-          </FormField>
-          <FormField label="Payment Method">
+          </Field>
+          <Field label="Payment method">
             <Select {...field("payment_method")}>
               {METHODS.map((method) => (
                 <option key={method} value={method}>
@@ -220,41 +200,36 @@ export function RecordPaymentModal({
                 </option>
               ))}
             </Select>
-          </FormField>
+          </Field>
         </div>
 
-        <FormField label="Reference / Receipt No. (optional)">
+        <Field label="Reference / receipt no." optional>
           <Input
             id="reference_no"
             placeholder="e.g. GCash ref, bank receipt"
             {...field("reference_no")}
           />
-        </FormField>
+        </Field>
 
-        <FormField label="Notes (optional)">
+        <Field label="Notes" optional>
           <Textarea id="notes" placeholder="Any remarks..." {...field("notes")} />
-        </FormField>
+        </Field>
 
-        {error && (
-          <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </div>
-        )}
+        {error && <Callout tone="danger">{error}</Callout>}
 
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+        <Callout>
           The invoice status updates automatically after saving. Full balance becomes
           <strong> Paid</strong>; any remaining balance becomes <strong>Partial</strong>. Payments above the remaining due are blocked.
-        </div>
+        </Callout>
 
-        <div className="flex gap-2 pt-1">
-          <Button type="button" variant="outline" onClick={onClose} className="flex-1">
+        <ModalActions>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isPending} className="flex-1">
-            {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isPending ? "Saving..." : "Record Payment"}
+          <Button type="submit" isLoading={isPending}>
+            {isPending ? "Saving..." : "Record payment"}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

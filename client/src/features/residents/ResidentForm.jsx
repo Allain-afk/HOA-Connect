@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
-import { FormField, Input, Select } from "../../components/ui/Form";
-import { Modal } from "../../components/ui/Modal";
+import { Callout } from "../../components/ui/Callout";
+import { Field, Input, Select } from "../../components/ui/Form";
+import { Modal, ModalActions } from "../../components/ui/Modal";
 import { useCreateResident, useUpdateResident } from "./useResidents";
 
 const DUE_DAY_OPTIONS = Array.from({ length: 28 }, (_, index) => index + 1);
@@ -59,71 +59,57 @@ export function ResidentForm({ open, onClose, resident }) {
   });
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? "Edit Resident" : "Add Resident"} size="md">
-      <form onSubmit={handleSubmit} className="space-y-5">
+    <Modal open={open} onClose={onClose} title={isEdit ? "Edit resident" : "Add resident"} size="md">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Unit Number" className="col-span-1">
+          <Field label="Unit number">
             <Input id="unit_number" placeholder="A-101" required {...field("unit_number")} />
-          </FormField>
-          <FormField label="Monthly Dues (PHP)" className="col-span-1">
-            <Input
-              id="monthly_dues"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="500.00"
-              required
-              {...field("monthly_dues")}
-            />
-          </FormField>
+          </Field>
+          <Field label="Monthly dues (PHP)">
+            <Input id="monthly_dues" type="number" min="0" step="0.01" placeholder="500.00" required {...field("monthly_dues")} />
+          </Field>
         </div>
 
-        <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">Billing Defaults</p>
-          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr] sm:items-end">
-            <FormField label="Default Due Day" className="mb-0">
-              <Select id="default_due_day" {...field("default_due_day")}>
-                {DUE_DAY_OPTIONS.map((day) => (
-                  <option key={day} value={day}>
-                    Day {day}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <p className="text-xs text-blue-700">
-              Resident invoices will default to <strong>day {form.default_due_day || "1"}</strong> each month.
-              Admin can still override due date later during invoice generation.
-            </p>
-          </div>
-        </div>
-
-        <FormField label="Full Name">
+        <Field label="Full name">
           <Input id="owner_name" placeholder="Juan dela Cruz" required {...field("owner_name")} />
-        </FormField>
+        </Field>
 
-        <FormField label="Email Address">
-          <Input id="email" type="email" placeholder="juan@email.com" {...field("email")} />
-        </FormField>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Email address">
+            <Input id="email" type="email" placeholder="juan@email.com" {...field("email")} />
+          </Field>
+          <Field label="Phone (for SMS)">
+            <Input id="phone" type="tel" placeholder="09171234567" {...field("phone")} />
+          </Field>
+        </div>
 
-        <FormField label="Phone (for SMS)">
-          <Input id="phone" type="tel" placeholder="09171234567" {...field("phone")} />
-        </FormField>
+        <div>
+          <label htmlFor="default_due_day" className="mb-1.5 block text-[13px] font-medium text-slate-700">
+            Default due day
+          </label>
+          <Select id="default_due_day" aria-describedby="due-day-hint" wrapperClassName="sm:w-40" {...field("default_due_day")}>
+            {DUE_DAY_OPTIONS.map((day) => (
+              <option key={day} value={day}>
+                Day {day}
+              </option>
+            ))}
+          </Select>
+          <p id="due-day-hint" className="mt-1.5 text-xs text-slate-500">
+            Invoices default to <strong className="font-semibold">day {form.default_due_day || "1"}</strong> each month.
+            You can still override the due date during invoice generation.
+          </p>
+        </div>
 
-        {error && (
-          <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </div>
-        )}
+        {error && <Callout tone="danger">{error}</Callout>}
 
-        <div className="flex gap-2 pt-1">
-          <Button type="button" variant="outline" onClick={onClose} className="flex-1">
+        <ModalActions>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isPending} className="flex-1">
-            {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isPending ? "Saving..." : isEdit ? "Save Changes" : "Add Resident"}
+          <Button type="submit" isLoading={isPending}>
+            {isPending ? "Saving..." : isEdit ? "Save changes" : "Add resident"}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

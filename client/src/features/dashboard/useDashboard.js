@@ -37,11 +37,14 @@ export function useDashboardDelinquents(limit) {
   return useQuery({
     queryKey: ["dashboard", "delinquents", profile?.hoa_id, limit ?? "all"],
     queryFn: async () => {
+      const today = new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
       let query = supabase
         .from("invoices")
-        .select("id, total_due, due_date, period_label, residents!invoices_resident_id_fkey(id, unit_number, owner_name, phone, email)")
+        .select("id, total_due, due_date, period_label, residents!invoices_resident_id_fkey(id, unit_number, owner_name, phone, email), payments!payments_invoice_id_fkey(amount_paid)")
         .eq("hoa_id", profile.hoa_id)
         .in("status", ["overdue", "partial"])
+        // A part-paid invoice is delinquent only once its due date has passed.
+        .or(`status.eq.overdue,due_date.lt.${today}`)
         .order("due_date", { ascending: true });
 
       if (limit) query = query.limit(limit);
@@ -75,8 +78,8 @@ export function useDashboardRecent(limit = 10) {
 export function useDashboard() {
   const summary = useDashboardSummary();
   const revenue = useDashboardRevenue();
-  const delinquents = useDashboardDelinquents();
-  const recent = useDashboardRecent();
+  const delinquents = useDashboardDelinquents(6);
+  const recent = useDashboardRecent(6);
 
   return { summary, revenue, delinquents, recent };
 }
