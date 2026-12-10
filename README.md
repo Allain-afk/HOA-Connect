@@ -105,7 +105,16 @@ The frontend is a Vite SPA in [`client/`](./client/). The Supabase backend (data
    ```
 6. **Run the migrations** (`supabase/0XX_*.sql`, including `011_invoice_payment_token.sql`) in the Supabase SQL editor before the first production deploy.
 
-SPA routing (e.g. `/pay/:token` direct-loads from a QR scan) is handled by [`client/vercel.json`](./client/vercel.json), which rewrites all paths to `index.html`.
+SPA routing (e.g. `/pay/:token` direct-loads from a QR scan) is handled by [`client/vercel.json`](./client/vercel.json), which rewrites non-API paths to `index.html`.
+
+### Keep Supabase Alive (Vercel Cron)
+
+Supabase pauses free-tier projects after 7 days with no PostgreSQL activity. To prevent pausing automatically:
+
+1. **Run [`supabase/019_keepalive.sql`](./supabase/019_keepalive.sql)** once in the Supabase SQL Editor. This creates a single-row `public.keepalive` table and the `public.ping_keepalive()` RPC.
+2. **Automatic daily schedule:** [`client/vercel.json`](./client/vercel.json) configures a daily Vercel Cron (`0 6 * * *` UTC) targeting [`client/api/keepalive.js`](./client/api/keepalive.js), which calls `ping_keepalive()` using your existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY` (or `VITE_SUPABASE_ANON_KEY`) environment variables.
+3. **Optional `CRON_SECRET`:** Add `CRON_SECRET` in Vercel Project Settings -> Environment Variables so Vercel automatically sends `Authorization: Bearer <CRON_SECRET>` and rejects unauthenticated calls to `/api/keepalive`.
+4. **Verify:** Visit `https://<your-domain>/api/keepalive` (if `CRON_SECRET` is unset) or check `last_pinged_at` and `ping_count` in the `public.keepalive` table in Supabase.
 
 ---
 
