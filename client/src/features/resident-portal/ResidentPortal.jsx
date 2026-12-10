@@ -141,7 +141,7 @@ function useResidentPortalData() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, payments(amount_paid, paid_at, payment_method)")
+        .select("*, payments!payments_invoice_id_fkey(amount_paid, paid_at, payment_method)")
         .eq("resident_id", resident.data.id)
         .order("period_year", { ascending: false })
         .order("period_month", { ascending: false });

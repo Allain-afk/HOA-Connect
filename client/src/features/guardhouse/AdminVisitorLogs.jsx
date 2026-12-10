@@ -80,7 +80,7 @@ export default function AdminVisitorLogs() {
     queryFn: async () => {
       let query = supabase
         .from("visitor_logs")
-        .select("*, visitor_passes(label, unit_number)")
+        .select("*, visitor_passes!visitor_logs_pass_id_fkey(label, unit_number)")
         .eq("hoa_id", profile.hoa_id)
         .order("entered_at", { ascending: false })
         .limit(500);

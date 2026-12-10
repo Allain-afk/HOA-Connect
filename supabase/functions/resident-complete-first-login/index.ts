@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readObject, stringFields } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,7 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
     headers: {
       ...corsHeaders,
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -49,12 +51,13 @@ Deno.serve(async (request) => {
 
   let payload: CompleteFirstLoginRequest;
   try {
-    payload = await request.json();
+    payload = await readObject(request);
+    if (!payload || !stringFields(payload, ["new_password"])) throw new Error("Invalid body");
   } catch (_error) {
     return jsonResponse({ error: "Invalid JSON body." }, 400);
   }
 
-  const newPassword = payload.new_password?.trim() ?? "";
+  const newPassword = payload.new_password ?? "";
 
   if (!isStrongPassword(newPassword)) {
     return jsonResponse(
@@ -86,12 +89,17 @@ Deno.serve(async (request) => {
 
   const { data: resident, error: residentError } = await serviceClient
     .from("residents")
-    .select("id, user_id, status, requires_password_change")
+    .select("id, user_id, hoa_id, status, requires_password_change")
     .eq("user_id", user.id)
     .single();
 
   if (residentError || !resident) {
     return jsonResponse({ error: "Resident account is not linked to this login." }, 404);
+  }
+
+  const { data: profile } = await serviceClient.from("profiles").select("role,hoa_id").eq("id", user.id).single();
+  if (profile?.role !== "resident" || profile.hoa_id !== resident.hoa_id) {
+    return jsonResponse({ error: "Resident access could not be verified." }, 403);
   }
 
   if (resident.status !== "active") {

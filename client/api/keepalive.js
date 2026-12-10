@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   }
 
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) {
     return res.status(401).json({ error: "Unauthorized." });
   }
 
@@ -20,12 +20,7 @@ export default async function handler(req, res) {
     ""
   ).replace(/\/+$/, "");
 
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_KEY ||
-    process.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    "";
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
   if (!supabaseUrl || !supabaseKey) {
     return res

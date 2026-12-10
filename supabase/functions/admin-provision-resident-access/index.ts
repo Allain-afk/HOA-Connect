@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readObject, stringFields } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +20,7 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
     headers: {
       ...corsHeaders,
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -75,7 +77,8 @@ Deno.serve(async (request: Request) => {
 
   let payload: ProvisionRequest;
   try {
-    payload = await request.json();
+    payload = await readObject(request);
+    if (!payload || !stringFields(payload, ["resident_id", "email", "full_name"])) throw new Error("Invalid body");
   } catch (_error) {
     return jsonResponse({ error: "Invalid JSON body." }, 400);
   }

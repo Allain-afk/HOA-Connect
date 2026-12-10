@@ -11,7 +11,7 @@ export function useVisitorLogs({ limit = 50 } = {}) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("visitor_logs")
-        .select("*, visitor_passes(label, unit_number)")
+        .select("*, visitor_passes!visitor_logs_pass_id_fkey(label, unit_number)")
         .eq("hoa_id", profile.hoa_id)
         .order("entered_at", { ascending: false })
         .limit(limit);

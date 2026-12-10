@@ -15,7 +15,7 @@ export function useResidents(filters = {}) {
     queryFn: async () => {
       let query = supabase
         .from("residents")
-        .select("*, invoices(status, period_month, period_year, total_due, due_date)", { count: "exact" })
+        .select("*, invoices!invoices_resident_id_fkey(status, period_month, period_year, total_due, due_date)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
         .order("unit_number")
         .range(from, to);

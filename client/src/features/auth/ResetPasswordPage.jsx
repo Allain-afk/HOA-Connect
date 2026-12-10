@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Building2, ArrowLeft, Eye, EyeOff, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "../../lib/supabase";
+import { useAuthStore } from "../../store/authStore";
 import { Button } from "../../components/ui/Button";
 import { Input, Label, FormField } from "../../components/ui/Form";
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const email = location.state?.email;
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
 
   const [form, setForm] = useState({ password: "", confirm: "" });
   const [showPw, setShowPw] = useState(false);
@@ -17,21 +18,32 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  // If someone hits this URL directly without an email in state, kick them back.
   useEffect(() => {
-    if (!email) {
-      navigate("/forgot-password", { replace: true });
-    }
-  }, [email, navigate]);
-
-  if (!email) return <Navigate to="/forgot-password" replace />;
+    let active = true;
+    // Supabase turns the emailed one-time link into a session. Ask Auth who that is;
+    // never trust an email address passed in route state or the URL.
+    supabase.auth.getUser()
+      .then(({ data, error: authError }) => {
+        if (!active) return;
+        setUser(authError ? null : data.user);
+        setChecking(false);
+        // Keep recovery tokens out of history and screenshots.
+        window.history.replaceState(window.history.state, "", "/reset-password");
+      })
+      .catch(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (form.password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,72}$/.test(form.password)) {
+      setError("Use 10 to 72 characters with an uppercase letter, a lowercase letter, and a number.");
       return;
     }
     if (form.password !== form.confirm) {
@@ -41,11 +53,10 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      const { error: rpcError } = await supabase.rpc("reset_password_for_email", {
-        email_in: email,
-        new_password: form.password,
-      });
-      if (rpcError) throw rpcError;
+      const { error: updateError } = await supabase.auth.updateUser({ password: form.password });
+      if (updateError) throw updateError;
+      // Sign out everywhere so sessions opened with the old password end.
+      await useAuthStore.getState().logout();
       setSuccess(true);
       toast.success("Password updated", { description: "You can sign in with your new password." });
       setTimeout(() => navigate("/login"), 1500);
@@ -87,13 +98,25 @@ export default function ResetPasswordPage() {
             <span className="font-bold text-foreground text-lg tracking-tight">HOA-Connect</span>
           </div>
 
-          {success ? (
+          {checking ? (
+            <p role="status" className="text-sm text-muted-foreground">Verifying your recovery link…</p>
+          ) : success ? (
             <div className="text-center py-4">
               <div className="h-14 w-14 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto mb-5">
                 <CheckCircle2 className="h-7 w-7 text-emerald-600" />
               </div>
               <h1 className="text-xl font-semibold text-foreground tracking-tight">Password updated</h1>
               <p className="mt-2 text-sm text-muted-foreground">Redirecting you to sign in…</p>
+            </div>
+          ) : !user ? (
+            <div className="space-y-5">
+              <h1 className="text-2xl font-semibold text-foreground tracking-tight">Link not valid</h1>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                This recovery link is missing, expired, or already used. Request a new email to continue.
+              </p>
+              <Button type="button" className="w-full h-10 font-medium" onClick={() => navigate("/forgot-password")}>
+                Request a recovery link
+              </Button>
             </div>
           ) : (
             <>
@@ -103,7 +126,7 @@ export default function ResetPasswordPage() {
 
               <h1 className="text-2xl font-semibold text-foreground tracking-tight">Set a new password</h1>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                Resetting password for <strong className="text-foreground">{email}</strong>.
+                Resetting password for <strong className="text-foreground break-all">{user.email}</strong>.
               </p>
 
               <form onSubmit={handleSubmit} className="mt-7 space-y-5">
@@ -112,7 +135,7 @@ export default function ResetPasswordPage() {
                   <div className="relative">
                     <Input
                       type={showPw ? "text" : "password"}
-                      placeholder="Min. 8 characters"
+                      placeholder="10 to 72 characters"
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       required

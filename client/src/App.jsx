@@ -11,8 +11,11 @@ function AuthSync() {
 
   useEffect(() => {
     let disposed = false;
+    let revision = 0;
 
     const syncAuthState = async (session) => {
+      const currentRevision = ++revision;
+      if (disposed) return;
       setSession(session);
 
       if (!session?.user?.id) {
@@ -25,25 +28,29 @@ function AuthSync() {
       setLoading(true);
       const profile = await fetchProfile(session.user.id);
 
+      if (disposed || currentRevision !== revision) return;
       if (profile?.role === "resident") {
         await fetchResidentAccess(session.user.id);
       } else {
         setResidentAccess(null);
       }
 
-      if (!disposed) {
+      if (!disposed && currentRevision === revision) {
         setLoading(false);
       }
     };
 
     // Get current session on mount
+    // Remove the old duplicate auth cache; Supabase owns session persistence.
+    localStorage.removeItem("hoa-auth");
     supabase.auth.getSession().then(({ data: { session } }) => {
       syncAuthState(session);
     });
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncAuthState(session);
+      // Avoid making Supabase requests while its auth callback lock is held.
+      setTimeout(() => { if (!disposed) void syncAuthState(session); }, 0);
     });
 
     return () => {

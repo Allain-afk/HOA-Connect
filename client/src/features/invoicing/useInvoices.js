@@ -32,7 +32,7 @@ export function useInvoices(filters = {}, options = {}) {
     queryFn: async () => {
       let query = supabase
         .from("invoices")
-        .select("*, residents(unit_number, owner_name, email, phone), payments(amount_paid)", { count: "exact" })
+        .select("*, residents!invoices_resident_id_fkey(unit_number, owner_name, email, phone), payments!payments_invoice_id_fkey(amount_paid)", { count: "exact" })
         .eq("hoa_id", profile.hoa_id)
         .order("issued_at", { ascending: false })
         .range(from, to);
@@ -161,19 +161,23 @@ export function useVoidInvoice() {
 
   return useMutation({
     mutationFn: async (id) => {
+      // Payment records are permanent, so an invoice with payments is kept.
+      const { count, error: paymentCheckError } = await supabase
+        .from("payments")
+        .select("id", { count: "exact", head: true })
+        .eq("invoice_id", id);
+
+      if (paymentCheckError) throw paymentCheckError;
+      if (count > 0) {
+        throw new Error("This invoice has recorded payments and cannot be deleted.");
+      }
+
       const { error: notificationDeleteError } = await supabase
         .from("notifications")
         .delete()
         .eq("invoice_id", id);
 
       if (notificationDeleteError) throw notificationDeleteError;
-
-      const { error: paymentDeleteError } = await supabase
-        .from("payments")
-        .delete()
-        .eq("invoice_id", id);
-
-      if (paymentDeleteError) throw paymentDeleteError;
 
       const { error: invoiceDeleteError } = await supabase
         .from("invoices")
@@ -222,7 +226,7 @@ export function useSendNotification() {
     mutationFn: async ({ invoiceId, residentId }) => {
       const { data: invoice, error: invoiceError } = await supabase
         .from("invoices")
-        .select("id, hoa_id, resident_id, total_due, due_date, period_label, residents(owner_name, phone, email)")
+        .select("id, hoa_id, resident_id, total_due, due_date, period_label, residents!invoices_resident_id_fkey(owner_name, phone, email)")
         .eq("id", invoiceId)
         .single();
 

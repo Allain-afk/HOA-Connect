@@ -5,6 +5,7 @@
 //   3. Insert guard_assignments row scoping the guard to the admin's HOA
 // On any post-create failure we delete the user to avoid orphaned auth rows.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readObject, stringFields } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -62,7 +63,8 @@ Deno.serve(async (request: Request) => {
 
   let payload: { email?: string; display_name?: string };
   try {
-    payload = await request.json();
+    payload = await readObject(request);
+    if (!payload || !stringFields(payload, ["email", "display_name"])) throw new Error("Invalid body");
   } catch {
     return jsonResponse({ error: "Invalid JSON body." }, 400);
   }
