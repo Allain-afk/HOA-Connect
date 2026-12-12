@@ -8,6 +8,13 @@ export const PURPOSE_LABEL = {
 
 export const purposeLabel = (purpose) => PURPOSE_LABEL[purpose] ?? purpose;
 
+export const RECORDED_VIA_LABEL = {
+  "qr-self-checkin": "QR self check-in",
+  "guard-manual": "Manual (guard)",
+};
+
+export const recordedViaLabel = (value) => RECORDED_VIA_LABEL[value] ?? value ?? "—";
+
 export const formatLogTime = (iso) => new Date(iso).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
 
 export const formatLogDate = (iso) =>

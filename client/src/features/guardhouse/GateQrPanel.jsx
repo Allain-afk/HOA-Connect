@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Copy, Maximize2, QrCode, X } from "lucide-react";
+import { Copy, Maximize2, PenLine, QrCode, X } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { ErrorState } from "../../components/ui/States";
@@ -25,7 +25,7 @@ function QrImage({ src, className }) {
 
 // "Visitor screen" shows only the code, so a tablet can be turned towards a
 // visitor without exposing earlier visitors' details.
-export function GateQrPanel() {
+export function GateQrPanel({ onManualCheckIn }) {
   const { src, visitUrl, hoaName, error, refetch, copyLink } = useGateQr();
   const [presenting, setPresenting] = useState(false);
 
@@ -52,6 +52,14 @@ export function GateQrPanel() {
           Copy link
         </Button>
       </div>
+      {onManualCheckIn && (
+        <div className="mt-3 flex items-center justify-center">
+          <Button variant="ghost" size="sm" onClick={onManualCheckIn}>
+            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            Can’t scan QR? Manual entry
+          </Button>
+        </div>
+      )}
 
       <Dialog.Root open={presenting} onOpenChange={setPresenting}>
         <Dialog.Portal>

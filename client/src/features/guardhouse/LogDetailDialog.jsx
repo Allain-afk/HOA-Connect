@@ -1,7 +1,7 @@
 import { StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
-import { formatLogDateTime, purposeLabel } from "./visitorLog";
+import { formatLogDateTime, purposeLabel, recordedViaLabel } from "./visitorLog";
 
 export function LogDetailDialog({ row, onClose }) {
   const details = row
@@ -18,6 +18,7 @@ export function LogDetailDialog({ row, onClose }) {
           ),
         ],
         ["Pass", row.visitor_passes?.label],
+        ["Recorded via", recordedViaLabel(row.recorded_via)],
         ["Checked in", formatLogDateTime(row.entered_at)],
         ["Reference", row.id.slice(0, 8).toUpperCase()],
       ]

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { fetchAll } from "../../lib/fetchAll";
 import { queryClient } from "../../lib/queryClient";
 import { ilikeAny } from "../../lib/search";
@@ -113,4 +113,30 @@ export function useVisitorLogsRealtime(hoaId) {
     };
   }, [hoaId]);
   return live;
+}
+
+export function useManualVisitorCheckin() {
+  return useMutation({
+    mutationFn: async ({ visitor_name, purpose, unit_number, vehicle_plate, phone }) => {
+      const { data, error } = await supabase.rpc("guard_manual_visitor_checkin", {
+        p_name: visitor_name.trim(),
+        p_purpose: purpose,
+        p_unit: unit_number.trim(),
+        p_vehicle: vehicle_plate?.trim() || null,
+        p_phone: phone?.trim() || null,
+      });
+      if (error) {
+        if (error.code === "PGRST202" || error.message?.includes("guard_manual_visitor_checkin")) {
+          throw new Error(
+            "Manual check-in RPC is not installed yet. Run supabase/023_guard_manual_checkin.sql in Supabase."
+          );
+        }
+        throw error;
+      }
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["visitor-logs"] });
+    },
+  });
 }

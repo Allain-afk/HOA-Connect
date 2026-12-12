@@ -10,6 +10,7 @@ import { GateQrPanel } from "./GateQrPanel";
 import { LatestCheckIn } from "./LatestCheckIn";
 import { LogDetailDialog } from "./LogDetailDialog";
 import { LogRow } from "./LogRow";
+import { ManualCheckInDialog } from "./ManualCheckInDialog";
 import { useNow } from "./useNow";
 import { useRecentVisitorLogs, useVisitorCounts, useVisitorLogsRealtime } from "./useVisitorLogs";
 import { useWakeLock } from "./useWakeLock";
@@ -46,6 +47,7 @@ export default function GuardKioskView() {
   const counts = useVisitorCounts(dayStart);
   const arrival = useArrival(recent.data);
   const [selected, setSelected] = useState(null);
+  const [manualOpen, setManualOpen] = useState(false);
   const [latest, ...earlier] = recent.data ?? [];
 
   const totals = [
@@ -87,7 +89,7 @@ export default function GuardKioskView() {
         </div>
 
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <GateQrPanel />
+          <GateQrPanel onManualCheckIn={() => setManualOpen(true)} />
         </div>
 
         <Card className="overflow-hidden lg:col-start-2 lg:row-start-2">
@@ -113,6 +115,7 @@ export default function GuardKioskView() {
       </div>
 
       <LogDetailDialog row={selected} onClose={() => setSelected(null)} />
+      <ManualCheckInDialog open={manualOpen} onClose={() => setManualOpen(false)} />
     </GuardShell>
   );
 }

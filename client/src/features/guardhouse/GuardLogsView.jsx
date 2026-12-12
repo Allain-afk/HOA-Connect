@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useState } from "react";
-import { Search, ShieldCheck, X } from "lucide-react";
+import { PenLine, Search, ShieldCheck, X } from "lucide-react";
 import { GuardShell } from "../../components/layout/GuardShell";
+import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { FilterTabs } from "../../components/ui/FilterTabs";
 import { Pagination } from "../../components/ui/Pagination";
@@ -11,6 +12,7 @@ import { cn } from "../../lib/utils";
 import { useAuthStore } from "../../store/authStore";
 import { LogDetailDialog } from "./LogDetailDialog";
 import { LogRow } from "./LogRow";
+import { ManualCheckInDialog } from "./ManualCheckInDialog";
 import { useNow } from "./useNow";
 import { useVisitorLogPage, useVisitorLogsRealtime } from "./useVisitorLogs";
 
@@ -42,6 +44,7 @@ export default function GuardLogsView() {
   const [status, setStatus] = useState("");
   const [page, setPageState] = useState(1);
   const [selected, setSelected] = useState(null);
+  const [manualOpen, setManualOpen] = useState(false);
   const search = useDeferredValue(text.trim());
   const setPage = useCallback((next) => setPageState(next), []);
 
@@ -80,9 +83,13 @@ export default function GuardLogsView() {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <FilterTabs touch label="Date range" options={RANGES} value={range} onChange={change(setRange)} />
           <FilterTabs touch label="Pass status" options={STATUSES} value={status} onChange={change(setStatus)} />
+          <Button variant="secondary" size="sm" onClick={() => setManualOpen(true)}>
+            <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+            Manual entry
+          </Button>
         </div>
       </div>
 
@@ -109,6 +116,7 @@ export default function GuardLogsView() {
       <p className="mt-3 text-xs text-slate-500">Entries are written by the server and cannot be edited or deleted.</p>
 
       <LogDetailDialog row={selected} onClose={() => setSelected(null)} />
+      <ManualCheckInDialog open={manualOpen} onClose={() => setManualOpen(false)} />
     </GuardShell>
   );
 }

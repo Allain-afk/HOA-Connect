@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, visitorCsv } from "./visitorLog.js";
+import { csvCell, recordedViaLabel, visitorCsv } from "./visitorLog.js";
 import { ilikeAny } from "../../lib/search.js";
 
 test("visitor text cannot become a spreadsheet formula", () => {
@@ -14,4 +14,10 @@ test("visitor text cannot become a spreadsheet formula", () => {
 test("search text cannot add filter conditions", () => {
   assert.equal(ilikeAny(["unit_number"], "x),id.not.is.null,(y"), 'unit_number.ilike."*x  id.not.is.null  y*"');
   assert.equal(ilikeAny(["unit_number"], ' ,() "%'), null);
+});
+
+test("recordedViaLabel formats guard-manual and qr-self-checkin", () => {
+  assert.equal(recordedViaLabel("guard-manual"), "Manual (guard)");
+  assert.equal(recordedViaLabel("qr-self-checkin"), "QR self check-in");
+  assert.equal(recordedViaLabel(null), "—");
 });
